@@ -86,11 +86,11 @@ Condition de sortie — Revue indépendante réussie.
 - [~] SEC-04 — Publication
 - [~] SEC-06 — Vulnérabilités
 - [~] T01 — 100 % des fichiers contigus du corpus simple sont récupérés à empreinte identique
-- [~] T02 — L’empreinte de l’image source est inchangée après analyse
+- [x] T02 — L’empreinte de l’image source est inchangée après analyse
 - [~] T03 — 100 % des exports vers le disque source sont bloqués
 - [~] T04 — Une erreur injectée pendant l’effacement n’aboutit jamais à un succès
 - [~] T05 — Une déconnexion ou une substitution de disque ne provoque aucune écriture sur le nouveau support
-- [~] T06 — Aucun plantage sur le corpus de recette, y compris sur des données aléatoires
+- [x] T06 — Aucun plantage sur le corpus de recette, y compris sur des données aléatoires
 - [x] T07 — Aucune vulnérabilité critique connue n’est laissée sans traitement
 
 Condition de sortie — T01 à T07 réussis.

@@ -31,3 +31,5 @@ Pas de clé de signature, de poste propre ni de Linux natif ; CI jamais exécut�
 
 ## Suite
 Exécuter la CI, recette D1–D11.
+## CI du 26 décembre 2026
+[Exécution n° 1](https://github.com/momogodi2000/montherecovery/actions/runs/51947185194) sur le commit 5a44f71 : réussie sous Windows et Linux. T02 et T06 sont démontrés sur les deux systèmes ; T01 (NTFS/EXT4) reste Windows seulement et T03 sans disques réels. Paquets Linux construits ; leur conservation est ajoutée à la CI, pas encore exécutée. Ce complément remplace les mentions antérieures « Windows seulement » et « CI jamais exécutée ».

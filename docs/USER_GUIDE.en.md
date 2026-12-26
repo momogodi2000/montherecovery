@@ -16,7 +16,7 @@ Get-FileHash .\package-name -Algorithm SHA256
 ```
 
 The package is not signed, so Windows shows a warning. Use a standard account: the application refuses to start as administrator.
-Linux x64: `.deb` and AppImage packages are defined in continuous integration but have not been built or tried yet.
+Linux x64: `.deb` and AppImage packages are built by continuous integration but have not been installed or tried yet. Check their digest with `sha256sum -c SHA256SUMS`.
 
 ## Recover files
 1. Open **Recover** and choose a RAW image or a listed drive.

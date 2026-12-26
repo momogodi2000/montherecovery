@@ -21,3 +21,5 @@ T02 partiel. La preuve Windows sur image ne couvre ni une distribution Linux en 
 ## Complément du 26 décembre 2026
 diagnostic à quatre et six états (diagnose.rs), messages d’erreur avec action, inventaire signalant disque système et lecture seule, journal et réglages.
 Résultats d’essais actuels et points ouverts : [état final](../project/FINAL_STATUS.md). Les critères de sortie exigeant Linux ou du matériel restent non démontrés.
+## CI du 26 décembre 2026
+[Exécution n° 1](https://github.com/momogodi2000/montherecovery/actions/runs/51947185194) sur le commit 5a44f71 : réussie sous Windows et Linux. L’empreinte source inchangée (critère de sortie) passe sous les deux systèmes sur images synthétiques.

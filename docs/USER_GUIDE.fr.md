@@ -16,7 +16,7 @@ Get-FileHash .\nom-du-paquet -Algorithm SHA256
 ```
 
 Le paquet n’étant pas signé, Windows affiche un avertissement. Utilisez un compte standard : l’application refuse de démarrer en administrateur.
-Linux x64 : les paquets `.deb` et AppImage sont prévus par la chaîne d’intégration mais n’ont pas encore été construits ni essayés.
+Linux x64 : les paquets `.deb` et AppImage sont construits par la chaîne d’intégration mais n’ont pas encore été installés ni essayés. Vérifiez leur empreinte avec `sha256sum -c SHA256SUMS`.
 
 ## Récupérer des fichiers
 1. Ouvrez **Récupérer** et choisissez une image RAW ou un support listé.

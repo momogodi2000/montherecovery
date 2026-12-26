@@ -1,6 +1,6 @@
 # Matrice de compatibilité observée
 
-Les résultats ci-dessous couvrent le binaire Windows x64 sur fichiers images. Les essais sur clé physique, Linux natif et installation propre restent à effectuer. D1 p. 7–8, STO-10 à STO-14. Les empreintes prouvent la concordance avec les témoins du corpus.
+Les résultats ci-dessous couvrent des fichiers images. Les essais Rust, FAT et signatures passent sous Windows et Linux x64 en CI ; le corpus NTFS/EXT4 (check_l4) n’a été exécuté que sous Windows. Les essais sur clé physique et installation propre restent à effectuer. D1 p. 7–8, STO-10 à STO-14. Les empreintes prouvent la concordance avec les témoins du corpus.
 
 | Format | Preuve | Limites |
 |---|---|---|
