@@ -211,12 +211,19 @@ fn elevate(path: &Path, token: &str) -> Result<u32> {
     }
 }
 
+/// `Unsupported`: this copy is not the installed one, or the assistant is missing.
+/// A refused UAC window keeps its native code (1223).
 pub fn launch_reader() -> Result<Channel> {
+    let absent = |_| Error::from(ErrorKind::Unsupported);
     require_path(
         &std::env::current_exe()?,
         &installed("monthe-recovery.exe")?,
-    )?;
+    )
+    .map_err(absent)?;
     let helper = installed("monthe-reader.exe")?;
+    if !helper.is_file() {
+        return Err(ErrorKind::Unsupported.into());
+    }
     let mut nonce = [0u8; 16];
     // SAFETY: the system RNG fills exactly the writable nonce buffer.
     if unsafe {

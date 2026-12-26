@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
 import { DiagnosisPanel } from "./Diagnosis";
 import { Format } from "./Format";
+import { ErrorPanel } from "./ErrorPanel";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
 import { About } from "./About";
@@ -66,6 +67,8 @@ function App() {
   const [resume, setResume] = useState<Job>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState<ApiError>();
+  // What the failed action was, so that it can be run again.
+  const again = useRef<() => Promise<void>>(undefined);
   const [notice, notify] = useState("");
   const [advance, move] = useState<Progress>();
   const [types, restrict] = useState<string[]>([]);
@@ -156,8 +159,10 @@ function App() {
     const data = await rpc<Job[]>("history");
     if (request === historyRequest.current && !document.hidden) setJobs(data);
   };
-  const handle = (e: unknown) =>
+  const handle = (e: unknown) => {
+    again.current = undefined;
     fail(e instanceof ApiError ? e : new ApiError(String(e)));
+  };
   async function task(fn: () => Promise<void>) {
     wait(true);
     move(undefined);
@@ -167,6 +172,7 @@ function App() {
       await fn();
     } catch (e) {
       handle(e);
+      again.current = fn;
     } finally {
       wait(false);
     }
@@ -599,16 +605,15 @@ function App() {
             {page === "home" ? t("Vos supports", "Your drives") : names[page]}
           </h1>
           {error && (
-            <div className="alert" role="alert">
-              <CircleAlert />
-              <span>
-                {error.help?.[en ? "message_en" : "message_fr"] ??
-                  labels[error.code] ??
-                  t("Opération impossible.", "Operation failed.")}{" "}
-                {error.help?.[en ? "action_en" : "action_fr"]}{" "}
-                <code>{error.code}</code>
-              </span>
-            </div>
+            <ErrorPanel
+              error={error}
+              fallback={labels[error.code]}
+              retry={
+                again.current && !busy ? () => task(again.current!) : undefined
+              }
+              t={t}
+              en={en}
+            />
           )}
           {notice && (
             <div className="note" role="status">

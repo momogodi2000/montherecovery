@@ -116,6 +116,8 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     readonly help?: Record<string, string>,
+    /** The request that failed. */
+    readonly cmd?: string,
   ) {
     super(code);
   }
@@ -132,6 +134,6 @@ export async function rpc<T>(cmd: string, params?: object): Promise<T> {
   }>("request", { message: { v: 1, id, cmd, params } });
   if (result.v !== 1 || result.id !== id) throw Error("VERSION");
   if (!result.ok)
-    throw new ApiError(result.error?.code ?? "UNKNOWN", result.error);
+    throw new ApiError(result.error?.code ?? "UNKNOWN", result.error, cmd);
   return result.data;
 }

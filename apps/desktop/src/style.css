@@ -612,6 +612,18 @@ dd {
   grid-column: 2 / -1;
   font-size: 0.875rem;
 }
+.problem > div {
+  min-width: 0;
+}
+.problem p {
+  margin: 0 0 0.5rem;
+}
+.problem dl {
+  margin: 0 0 0.6rem;
+}
+.problem summary {
+  font-weight: 400;
+}
 /* Results: filters, files, details. */
 main:has(.panes) fieldset {
   max-width: none;

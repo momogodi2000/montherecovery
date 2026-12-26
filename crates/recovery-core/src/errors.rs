@@ -8,6 +8,8 @@ pub fn code(error: &BlockError) -> &'static str {
     match error {
         BlockError::Invalid(s) => s,
         BlockError::OutOfBounds { .. } => "OUT_OF_BOUNDS",
+        BlockError::Io(e) if e.raw_os_error().is_some_and(in_use) => "DEVICE_BUSY",
+        BlockError::Io(e) if e.raw_os_error().is_some_and(write_protected) => "WRITE_PROTECTED",
         BlockError::Io(e) => match e.kind() {
             ErrorKind::PermissionDenied => "ACCESS_DENIED",
             ErrorKind::AlreadyExists => "EXISTS",
@@ -15,6 +17,41 @@ pub fn code(error: &BlockError) -> &'static str {
             ErrorKind::StorageFull => "NO_SPACE",
             _ => "IO_ERROR",
         },
+    }
+}
+
+/// Sharing and lock violations on Windows, EBUSY on Linux.
+fn in_use(native: i32) -> bool {
+    if cfg!(windows) {
+        matches!(native, 32 | 33)
+    } else {
+        native == 16
+    }
+}
+fn write_protected(native: i32) -> bool {
+    native == if cfg!(windows) { 19 } else { 30 }
+}
+
+/// The access an operation needs before this error can go away, when it is about access.
+pub fn access(code: &str) -> Option<(&'static str, &'static str)> {
+    match code {
+        "ACCESS_DENIED" | "ELEVATION_REFUSED" => Some((
+            "Lecture du disque physique, accordée par la fenêtre d’autorisation du système (UAC ou polkit).",
+            "Reading the physical drive, granted by the system permission window (UAC or polkit).",
+        )),
+        "READER_NOT_INSTALLED" | "READER_UNAVAILABLE" => Some((
+            "Assistant de lecture installé par l’installateur, puis votre autorisation.",
+            "The read assistant placed by the installer, then your permission.",
+        )),
+        "DEVICE_BUSY" => Some((
+            "Accès au support sans autre programme qui le tient ouvert.",
+            "Access to the drive while no other program holds it.",
+        )),
+        "WRITE_PROTECTED" => Some((
+            "Un support ou un dossier de destination où l’écriture est permise.",
+            "A destination drive or folder that can be written to.",
+        )),
+        _ => None,
     }
 }
 
@@ -48,6 +85,30 @@ pub fn guidance(code: &str) -> Guidance {
             "Insufficient rights.",
             "Relancez l’opération et acceptez la demande d’élévation, ou utilisez une image RAW.",
             "Run again and accept the elevation prompt, or use a RAW image.",
+        ),
+        "ELEVATION_REFUSED" => g(
+            "La demande d’autorisation a été refusée ou fermée.",
+            "The permission request was refused or closed.",
+            "Réessayez et acceptez-la. Sans cet accord, travaillez sur une image RAW.",
+            "Try again and accept it. Without it, work on a RAW image.",
+        ),
+        "READER_NOT_INSTALLED" => g(
+            "L’assistant de lecture n’est pas installé à l’emplacement attendu.",
+            "The read assistant is not installed where expected.",
+            "Installez l’application avec son installateur Windows ou le paquet .deb ; les copies portables et AppImage ne lisent que les images.",
+            "Install with the Windows installer or the .deb package; portable copies and AppImage only read images.",
+        ),
+        "DEVICE_BUSY" => g(
+            "Le support est utilisé par un autre programme.",
+            "Another program is using the drive.",
+            "Fermez les fenêtres et logiciels qui l’utilisent, puis réessayez.",
+            "Close the windows and programs using it, then try again.",
+        ),
+        "WRITE_PROTECTED" => g(
+            "La destination est protégée en écriture.",
+            "The destination is write protected.",
+            "Retirez la protection ou choisissez un autre support.",
+            "Remove the protection or choose another drive.",
         ),
         "DEVICE_GONE" => g(
             "Support retiré ou indisponible.",
@@ -133,5 +194,41 @@ pub fn guidance(code: &str) -> Guidance {
             "Vérifiez la source et les droits. Ne formatez pas le support.",
             "Check the source and permissions. Do not format the drive.",
         ),
+    }
+}
+
+#[test]
+fn every_access_error_says_what_is_needed() {
+    for code in [
+        "ACCESS_DENIED",
+        "ELEVATION_REFUSED",
+        "READER_NOT_INSTALLED",
+        "READER_UNAVAILABLE",
+        "DEVICE_BUSY",
+        "WRITE_PROTECTED",
+    ] {
+        assert!(access(code).is_some(), "{code}");
+        assert_ne!(
+            guidance(code).message_en,
+            guidance("?").message_en,
+            "{code}"
+        );
+    }
+    assert!(access("NO_SPACE").is_none());
+}
+
+#[test]
+fn native_codes_become_stable_codes() {
+    let io = |n| code(&BlockError::Io(std::io::Error::from_raw_os_error(n)));
+    if cfg!(windows) {
+        assert_eq!(
+            (io(32), io(19), io(5)),
+            ("DEVICE_BUSY", "WRITE_PROTECTED", "ACCESS_DENIED")
+        );
+    } else {
+        assert_eq!(
+            (io(16), io(30), io(13)),
+            ("DEVICE_BUSY", "WRITE_PROTECTED", "ACCESS_DENIED")
+        );
     }
 }

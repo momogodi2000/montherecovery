@@ -223,8 +223,10 @@ impl Desktop {
             .into_iter()
             .find(|d| d.id == id)
             .ok_or("DEVICE_GONE")?;
-        let channel =
-            monthe_platform::channel::launch_reader().map_err(|_| "READER_UNAVAILABLE")?;
+        let channel = monthe_platform::channel::launch_reader().map_err(|e| {
+            NATIVE.set(e.raw_os_error());
+            launch_code(&e)
+        })?;
         let mut client = monthe_reader::client::Client::new(channel);
         let list = client.inventory().map_err(|_| "READER_UNAVAILABLE")?;
         if !list.contains(&expected) {
@@ -489,6 +491,23 @@ impl Desktop {
     }
 }
 
+thread_local! {
+    /// The system's own error number for the request running on this thread.
+    static NATIVE: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+}
+
+/// Why the elevated reader did not start.
+fn launch_code(error: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind;
+    match error.kind() {
+        ErrorKind::Unsupported => "READER_NOT_INSTALLED",
+        ErrorKind::Interrupted => "ELEVATION_REFUSED",
+        // ERROR_CANCELLED: the UAC window was closed or refused.
+        _ if cfg!(windows) && error.raw_os_error() == Some(1223) => "ELEVATION_REFUSED",
+        _ => "READER_UNAVAILABLE",
+    }
+}
+
 /// Every drive with what the system knows about its volumes.
 fn list_devices() -> Result<Value> {
     let disks = inventory::list().map_err(|e| errors::code(&e))?;
@@ -549,15 +568,19 @@ async fn request(app: AppHandle, message: Request) -> std::result::Result<Value,
     }
 
     let response = tauri::async_runtime::spawn_blocking(move || {
-        app.state::<Desktop>().process(app.clone(), message.command)
+        NATIVE.set(None);
+        let response = app.state::<Desktop>().process(app.clone(), message.command);
+        (response, NATIVE.take())
     })
     .await
     .map_err(|_| "WORKER")?;
+    let (response, native) = response;
     Ok(match response {
         Ok(data) => json!({"v":1,"id":id,"ok":true,"data":data}),
         Err(code) => {
             let help = errors::guidance(code);
-            json!({"v":1,"id":id,"ok":false,"error":{"code":code,"message_fr":help.message_fr,"message_en":help.message_en,"action_fr":help.action_fr,"action_en":help.action_en}})
+            let access = errors::access(code);
+            json!({"v":1,"id":id,"ok":false,"error":{"code":code,"message_fr":help.message_fr,"message_en":help.message_en,"action_fr":help.action_fr,"action_en":help.action_en,"access_fr":access.map(|a| a.0),"access_en":access.map(|a| a.1),"native":native}})
         }
     })
 }
@@ -649,6 +672,28 @@ mod tests {
         assert!(matches!(m.command, Command::StartScan { source_id: 3, .. }));
         assert!(
             serde_json::from_value::<Request>(json!({"cmd":"write_device","v":1,"id":3})).is_err()
+        );
+    }
+}
+
+#[cfg(test)]
+mod launch_tests {
+    #[test]
+    fn a_refusal_is_not_a_missing_assistant() {
+        use std::io::{Error, ErrorKind};
+        assert_eq!(
+            super::launch_code(&Error::from(ErrorKind::Unsupported)),
+            "READER_NOT_INSTALLED"
+        );
+        let refused = if cfg!(windows) {
+            Error::from_raw_os_error(1223)
+        } else {
+            Error::from(ErrorKind::Interrupted)
+        };
+        assert_eq!(super::launch_code(&refused), "ELEVATION_REFUSED");
+        assert_eq!(
+            super::launch_code(&Error::from(ErrorKind::TimedOut)),
+            "READER_UNAVAILABLE"
         );
     }
 }

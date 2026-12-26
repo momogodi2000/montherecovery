@@ -68,9 +68,12 @@ fn verify(stream: &UnixStream, pid: u32, uid: u32) -> Result<()> {
     Ok(())
 }
 
+/// `Unsupported`: this copy is not the packaged one, or the assistant is missing.
+/// `Interrupted`: polkit was dismissed or refused.
 pub fn launch_reader() -> Result<Channel> {
-    check_binary(&std::env::current_exe()?, DESKTOP)?;
-    check_binary(Path::new(READER), READER)?;
+    let absent = |_| Error::from(ErrorKind::Unsupported);
+    check_binary(&std::env::current_exe()?, DESKTOP).map_err(absent)?;
+    check_binary(Path::new(READER), READER).map_err(absent)?;
     // SAFETY: geteuid returns a scalar without dereferencing caller memory.
     let uid = unsafe { libc::geteuid() };
     let root = format!("/run/user/{uid}");
@@ -102,8 +105,12 @@ pub fn launch_reader() -> Result<Channel> {
             Err(e) if e.kind() == ErrorKind::WouldBlock => {}
             Err(e) => break Err(e),
         }
-        if child.try_wait()?.is_some() {
-            return Err(denied());
+        if let Some(status) = child.try_wait()? {
+            // pkexec: 126 dismissed, 127 not authorised.
+            return Err(match status.code() {
+                Some(126 | 127) => ErrorKind::Interrupted.into(),
+                _ => denied(),
+            });
         }
         if Instant::now() >= deadline {
             break Err(ErrorKind::TimedOut.into());

@@ -61,6 +61,19 @@ try {
             ok: false,
             error: { code: "ACCESS_DENIED" },
           };
+        if (cmd === "unlock" && window.refuse)
+          return {
+            v: 1,
+            id,
+            ok: false,
+            error: {
+              code: "ELEVATION_REFUSED",
+              message_fr: "Demande refusée.",
+              action_fr: "Réessayez.",
+              access_fr: "Lecture du disque physique.",
+              native: 1223,
+            },
+          };
         if (cmd === "unlock") {
           window.unlocked = args.message.params.disk;
           return {
@@ -239,6 +252,21 @@ try {
         fullPage: true,
       });
   }
+  // A refused permission is explained and can be tried again.
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await page.evaluate(() => (window.refuse = true));
+  await page
+    .getByRole("button", {
+      name: "Retrouver des fichiers : SanDisk Ultra (D:)",
+    })
+    .click();
+  await page.getByText("Demande refusée.").waitFor();
+  await page.getByText("Ouvrir un support").waitFor();
+  await page.getByText("Lecture du disque physique.").waitFor();
+  await page.evaluate(() => (window.refuse = false));
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await page.getByRole("heading", { name: "SanDisk Ultra (D:)" }).waitFor();
+  await page.getByRole("button", { name: "Accueil", exact: true }).click();
   // A refused drive asks for permission and opens, without a second button.
   await page.setViewportSize({ width: 1180, height: 800 });
   await page.getByText("SanDisk Ultra (D:)").waitFor();
