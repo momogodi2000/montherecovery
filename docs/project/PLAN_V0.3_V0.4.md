@@ -190,8 +190,8 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 | Lot | Dépend de | Fichiers chauds | État | Commit | Non vérifié |
 |---|---|---|---|---|---|
 | A0 | – | docs, AGENTS.md | fait (26/12/2026) | voir `git log AGENTS.md` | – |
-| A1 | CI verte, propriétaire | dist-release | attente du zip | | |
-| A2 | A0 | Results, style, api, evidence | à faire | | |
+| A1 | CI verte, propriétaire | dist-release | bloqué : zip absent de `~/Downloads` (26/12/2026) | | |
+| A2 | A0 | explorer/, style, evidence | fait (26/12/2026) : trois panneaux, liste virtualisée, filtre « supprimés » | voir `git log apps/desktop/src/explorer` | filtre « trouvés par signature » (chaque analyse est d'un seul mode), export depuis le menu contextuel, Linux réel |
 | A3 | A2 | platform, main.rs, Drives | à faire | | |
 | A4 | A3 | errors.rs, main.rs, App | à faire | | |
 | A5 | A3 | platform, reader, main.rs | à faire | | |

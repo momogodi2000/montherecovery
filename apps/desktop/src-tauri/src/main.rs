@@ -122,6 +122,8 @@ enum Command {
         ext: String,
         #[serde(default)]
         folder: String,
+        #[serde(default)]
+        deleted: bool,
     },
     ListFolders {
         job_id: i64,
@@ -414,8 +416,9 @@ impl Desktop {
                 sort,
                 ext,
                 folder,
+                deleted,
             } => Ok(json!(self.reads.lock().map_err(|_| "BUSY")?.page_sorted(
-                job_id, after, &status, &search, &ext, &sort, &folder, limit
+                job_id, after, &status, &search, &ext, &sort, &folder, deleted, limit
             )?)),
             Command::Summary { job_id } => Ok(json!(self
                 .reads

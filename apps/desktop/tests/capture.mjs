@@ -88,7 +88,7 @@ try {
   await button("Analyse rapide").click();
   await page.getByText("workshop.png").waitFor();
   await both("05-results");
-  await page.getByRole("button", { name: "Aperçu" }).first().click();
+  await page.locator(".filelist .line:not(.head)").first().click();
   await page.locator("section.preview").waitFor();
   await page.locator("section.preview").scrollIntoViewIfNeeded();
   await both("06-preview");

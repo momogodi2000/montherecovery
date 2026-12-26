@@ -298,6 +298,7 @@ impl Store {
         ext: &str,
         sort: &str,
         folder: &str,
+        deleted: bool,
         limit: u32,
     ) -> Result<Vec<Item>> {
         if limit == 0 || limit > 500 || search.len() > 512 || ext.len() > 16 || skip < 0 {
@@ -311,10 +312,13 @@ impl Store {
             "date" => "modified IS NULL,modified DESC,id",
             _ => return Err("BAD_REQUEST"),
         };
-        let sql = format!("SELECT {COLUMNS} FROM candidates c WHERE job_id=?1 AND (?2='' OR status=?2) AND instr(lower(name),lower(?3))>0 AND (?4='' OR lower(ext)=lower(?4)) AND (?7='' OR substr(name,1,length(?7))=?7) ORDER BY {order} LIMIT ?5 OFFSET ?6");
+        let sql = format!("SELECT {COLUMNS} FROM candidates c WHERE job_id=?1 AND (?2='' OR status=?2) AND instr(lower(name),lower(?3))>0 AND (?4='' OR lower(ext)=lower(?4)) AND (?7='' OR substr(name,1,length(?7))=?7) AND (?8=0 OR deleted=1) ORDER BY {order} LIMIT ?5 OFFSET ?6");
         let mut q = self.0.prepare(&sql).map_err(db)?;
         let rows = q
-            .query_map(params![id, status, search, ext, limit, skip, folder], item)
+            .query_map(
+                params![id, status, search, ext, limit, skip, folder, deleted],
+                item,
+            )
             .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
     }

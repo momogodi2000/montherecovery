@@ -93,10 +93,37 @@ try {
           ];
           return { v: 1, id, ok: true, data: 7 };
         }
+        if (cmd === "preview")
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: { kind: "text", data: "contenu", mime: "", truncated: false },
+          };
         if (cmd === "summary")
           return { v: 1, id, ok: true, data: [["png", 1, 2048]] };
         if (cmd === "list_candidates") {
           window.query = args.message.params;
+          if (window.many) {
+            const { after, limit } = args.message.params;
+            return {
+              v: 1,
+              id,
+              ok: true,
+              data: Array.from(
+                { length: Math.max(0, Math.min(limit, 10000 - after)) },
+                (_, i) => ({
+                  id: after + i + 1,
+                  name: `photos/file_${after + i + 1}.png`,
+                  size: 1024,
+                  status: "valid",
+                  reason: "structure",
+                  deleted: false,
+                  copies: 1,
+                }),
+              ),
+            };
+          }
           return {
             v: 1,
             id,
@@ -286,7 +313,7 @@ try {
   await page.getByLabel("Sort by").selectOption("size");
   await page.waitForFunction(() => window.query.sort === "size");
   await button("Select all").click();
-  await page.getByText(/1 selected · 2/).waitFor();
+  await page.getByText(/1 selected, 2/).waitFor();
   for (const width of [580, 320]) {
     await page.setViewportSize({ width, height: 800 });
     assert.equal(
@@ -294,8 +321,42 @@ try {
       width,
     );
   }
+  // Three panes: thousands of rows, few elements; keyboard selection and resizing.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.evaluate(() => (window.many = true));
+  await button("None").click();
+  await page.getByLabel("Sort by").selectOption("name");
+  const list = page.getByRole("grid", { name: "Files found" });
+  await page.getByText("file_1.png").waitFor();
+  for (let i = 0; i < 4; i++) {
+    await list.evaluate((e) => (e.scrollTop = e.scrollHeight));
+    await page.waitForFunction(
+      (after) => window.query.after === after,
+      500 * (i + 1),
+    );
+    await page.waitForTimeout(100);
+  }
+  assert.ok((await list.getByRole("row").count()) < 60);
+  await list.evaluate((e) => (e.scrollTop = 0));
+  await page.getByText("file_1.png").click();
+  await page.getByRole("heading", { name: "file_1.png" }).waitFor();
+  await page.getByText("contenu").waitFor();
+  await list.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await page.getByLabel("photos/file_4.png").click({ modifiers: ["Shift"] });
+  await page.getByText(/3 selected, 3/).waitFor();
+  const edge = page.getByRole("separator", { name: "Filter width" });
+  const before = Number(await edge.getAttribute("aria-valuenow"));
+  await edge.focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(Number(await edge.getAttribute("aria-valuenow")), before + 16);
+  await page.getByRole("button", { name: "Deleted only" }).click();
+  await page.waitForFunction(() => window.query.deleted === true);
+  if (process.env.SCREENSHOTS)
+    await page.screenshot({ path: process.env.SCREENSHOTS + "/explorer.png" });
   console.log(
-    "5 widths, keyboard activation, names, EXT4 advice, language switch, simulation gate passed",
+    "explorer, 5 widths, keyboard activation, names, EXT4 advice, language switch, simulation gate passed",
   );
 } finally {
   await browser.close();

@@ -11,7 +11,7 @@ import { HistoryActions } from "./History";
 import { Home } from "./Home";
 import { Drives } from "./Drives";
 import { SettingsPage, type Theme } from "./Settings";
-import { Results } from "./Results";
+import { Explorer } from "./explorer/Explorer";
 import { Types } from "./Types";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Onboarding, ONBOARDING } from "./Onboarding";
@@ -764,7 +764,7 @@ function App() {
             </>
           )}
           {job && (
-            <Results
+            <Explorer
               key={job.id}
               t={t}
               job={job}
