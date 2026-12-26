@@ -10,12 +10,15 @@ Details and counts: [QA_REPORT.md](QA_REPORT.md). Plan with check boxes: [PLAN_V
 - Windows installer and `.deb`: compiled and install-tested on clean CI runners.
 
 ## 2. Implemented but not fully validated
+- Formatting of removable media: unit tests, a virtual disk and a loop device; never a physical drive.
+- Detailed health (NVMe, ATA SMART, Windows counters): parsers tested on built data; never run on hardware.
+- Hot-plug detection: registration tested; no physical plug or unplug.
 - 0.3.0 interface and drive list (checked on one Windows PC with real drives; Linux drive details compiled, not seen on a desktop).
 - Asking permission when a drive is refused (tested with a fixture; the real UAC prompt needs a person).
 - Free-space-only scan (checked on FAT32, exFAT, NTFS and two EXT4 images: no live file in the free ranges), folder filter, RAR 4.
-- Linux keep awake; Linux device formatting and overwrite (CI loop device only).
+- Linux keep awake; Linux overwrite (CI loop device only).
 - UAC / polkit unlock of a physical drive (no interactive test).
-- Drive health, keep awake, completion attention, support bundle, dark theme, shortcuts.
+- System health verdict, keep awake, completion attention, support bundle, dark theme, shortcuts.
 - AppImage (built, never launched).
 - Screens in French and English; captures taken in the real Windows application.
 - Legal documents (no legal review).
@@ -24,14 +27,14 @@ Details and counts: [QA_REPORT.md](QA_REPORT.md). Plan with check boxes: [PLAN_V
 - Screenshots: none of an export (one physical disk), of the wizard's last page, or of Linux.
 
 ## 4. Not implemented
-- Real formatting on Windows (only a Linux path exists, compiled out of releases, exercised on a CI loop device).
-- Drive health on Linux.
+- Real secure erasure (simulation only).
+- Restoring or cloning to a physical drive.
 
 ## 5. Blocked by the environment
 Linux desktop session; second physical disk; code-signing certificate; legal and independent security review; Windows 10 machine.
 
 ## 6. Blocked by physical hardware
-Real erasure and formatting, USB media, failing-drive behaviour, write-blocker use, 32 GB throughput reference.
+Real erasure, formatting of a physical removable drive, USB media, failing-drive behaviour, write-blocker use, 32 GB throughput reference.
 
 ## 7. Installer and packaging status
 | Item | State |

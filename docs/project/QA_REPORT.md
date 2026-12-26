@@ -30,3 +30,10 @@ See [PERFORMANCE.md](../technical/PERFORMANCE.md): measured after WP2, not remea
 - On one Windows PC: the real application listed an NVMe disk and a USB key with letters, capacity and free space; documentation captures redone with the drive list masked.
 - Built here, not installed: `Monthe-Recovery-0.3.0-windows-x64-setup.exe`.
 - Not done: installing 0.3.0, accepting a real UAC prompt on a drive, any run on a Linux desktop.
+
+## 0.3.0, second pass (2026-12-26)
+
+- Automated on this PC: 123 workspace and feature tests, desktop tests, layout test (explorer with 2 500 loaded rows, resizing, multiple selection, refused permission, format confirmations).
+- CI "Quality" #23 to #26 succeeded (explorer, drives, errors, health). Check the run for the formatting commit: it formats a new VHD.
+- On one Windows PC: real application captures of the explorer and of the format section (drive list masked); drive facts read live; installer built.
+- Not done: formatting a physical key, reading SMART from hardware, accepting a UAC or polkit prompt, plugging or unplugging during a scan, any Linux desktop run, installing this build.
