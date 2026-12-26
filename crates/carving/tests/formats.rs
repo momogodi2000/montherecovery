@@ -128,3 +128,36 @@ fn office_packages_are_named_by_content_with_or_without_descriptors() {
         }
     }
 }
+
+/// PERF-05: thousands of headers without an end marker must not each rescan the support.
+#[test]
+fn stray_pdf_headers_are_read_once() {
+    use block_io::{BlockError, BlockSource, MemSource};
+    use std::cell::Cell;
+    struct Counted(MemSource, Cell<u64>);
+    impl BlockSource for Counted {
+        fn len(&self) -> u64 {
+            self.0.len()
+        }
+        fn sector_size(&self) -> u32 {
+            512
+        }
+        fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
+            self.1.set(self.1.get() + buf.len() as u64);
+            self.0.read_at(offset, buf)
+        }
+    }
+    let mut data = vec![0; 4 << 20];
+    for at in (0..data.len()).step_by(1024) {
+        data[at..at + 9].copy_from_slice(b"%PDF-1.7\n");
+    }
+    let src = Counted(MemSource(data, 512), Cell::new(0));
+    let found = carving::carve(&src, 1 << 20).unwrap();
+    assert_eq!(found.len(), 4096);
+    assert!(
+        src.1.get() < 4 * src.len(),
+        "read {} bytes for {}",
+        src.1.get(),
+        src.len()
+    );
+}

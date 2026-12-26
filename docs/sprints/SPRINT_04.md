@@ -18,3 +18,7 @@ fixtures/check_l4.py vérifie le binaire release sur EXT4 1 et 4 Kio et NTFS, ch
 ## Limites et suite
 
 Se reporter à la matrice de compatibilité. Un disque physique seulement inventorié. J2 reste ouvert pour l’export interdisques et les cas non couverts. Travaux indépendants L5 — assistant bilingue, sessions SQLite et reprise.
+
+## Complément du 26 décembre 2026
+Essais de mutation NTFS et EXT4 ; diagnostic des volumes intégré à l’interface.
+Résultats d’essais actuels et points ouverts : [état final](../project/FINAL_STATUS.md). Les critères de sortie exigeant Linux ou du matériel restent non démontrés.

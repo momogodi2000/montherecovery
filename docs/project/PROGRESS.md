@@ -1,15 +1,17 @@
 # Suivi Monthe Recovery
 
-Phase 4, L4 en validation, L5 en cours. Aucune validation finale produit revendiquée. 52 exigences V1, 3 reportées et 7 critères bloquants à vérifier intégralement. Voir TRACEABILITY_MATRIX.md.
+Mise à jour du 26 décembre 2026. Phase 4, sprints 1 à 8 développés dans la limite de ce que le poste permet. Version 0.1.0 : **pas de version candidate**, les conditions de D4 p. 12 ne sont pas réunies. Détail : [FINAL_STATUS.md](FINAL_STATUS.md), matrice : [TRACEABILITY_MATRIX.md](TRACEABILITY_MATRIX.md).
 
-- [x] Analyse, planification, registre des décisions et matrice.
-- [~] L1. Les 19 tests du prototype puis les 24 tests du socle passent sous Windows. J1 en attente sur Linux natif et matériel. Voir ../sprints/SPRINT_01.md.
-- [~] L2. 28 tests Windows et six fichiers FATtools récupérés à empreinte identique, deux sources intactes. Voir ../sprints/SPRINT_02.md pour les limites.
-- [~] L3. 33 tests Windows, contrôle de compilation Linux, CI configurée. Trois originaux PDF/ZIP identiques, huit archives rejetées et un PDF endommagé partiel. Export et image refusés sur le disque source. Vérification entre supports réels ouverte. Voir ../sprints/SPRINT_03.md.
-- [~] L4. 40 tests Windows, 18 empreintes concordantes et 10 copies corrompues refusées. Voir ../sprints/SPRINT_04.md et COMPATIBILITY.md. Export physique ouvert.
-- [~] L5. SQLite et contrôles de reprise réussis sur deux tests. Interface React et Tauri sous apps/desktop.
-- [ ] L6 à L8 selon SPRINT_BACKLOG.md. Le dossier logo/ contient la charte, les polices et les ressources à préserver pour L5.
-- [!] WSL sans distribution, un seul disque inventorié. Recette matérielle, observation novice et revue indépendante sans preuve.
-- [-] EFF-03, EFF-04 et VER-02 reportés par D1 p. 8.
+| Lot | État | Réalisé | Manque pour la sortie |
+|---|---|---|---|
+| L1 Socle | [~] | Lecture seule, inventaire, diagnostic, CLI | Empreinte inchangée sur Linux natif |
+| L2 FAT | [x] | FAT32/exFAT, 6/6 SHA-256 | Concerne les images synthétiques |
+| L3 Signatures, export | [x] | Archives piégées 8/8 rejetées | Export entre deux disques réels |
+| L4 NTFS, EXT4 | [~] | 18/18 SHA-256 | Export d’une clé EXT4 physique |
+| L5 Interface | [~] | Bureau bilingue, sessions, rapports | Scénario 2 par un novice |
+| L6 Migration | [~] | Interruption testée à chaque étape | Supports réels ; EFF-01 |
+| L7 Effacement | [!] | Simulation et images | Revue indépendante, matériel |
+| L8 Audit | [~] | Mutations, mesures, audit, SBOM, paquets | Linux, 32 Go, poste propre, signature |
 
-Rust stable installé sous le profil utilisateur. Ajouter $HOME/.cargo/bin au PATH du processus PowerShell. Pour FATtools définir PYTHONPATH sur tmp/fixture-tools ou utiliser les versions du README. Les originaux restent sous docs/, les copies de travail sous tmp/.
+En cours : aucun. Prochaine tâche : exécuter la CI (Linux et Windows) après envoi du dépôt, puis recette D1–D11 sur poste propre.
+Commandes et environnement : [DEVELOPER.fr.md](../DEVELOPER.fr.md). Originaux préservés sous docs/.

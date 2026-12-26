@@ -25,6 +25,17 @@
     "icon": [
       "icons/Monthe.ico",
       "icons/Icone.png"
-    ]
+    ],
+    "licenseFile": "../../../LICENSE",
+    "shortDescription": "Récupération de données et diagnostic de supports",
+    "windows": {
+      "nsis": {
+        "languages": [
+          "French",
+          "English"
+        ],
+        "displayLanguageSelector": true
+      }
+    }
   }
 }

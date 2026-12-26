@@ -1,6 +1,10 @@
 # Monthe Recovery
 
-Prototype en développement. Voir [suivi](docs/project/PROGRESS.md), [matrice](docs/project/TRACEABILITY_MATRIX.md) et [jalons](docs/project/ROADMAP.md). Ne pas installer sur le support à récupérer.
+Récupération de données, diagnostic et migration de supports, hors ligne. Version 0.1.0, non signée, non validée sur matériel. Ne pas installer sur le support à récupérer.
+
+- Guide : [français](docs/USER_GUIDE.fr.md), [English](docs/USER_GUIDE.en.md)
+- Développement : [français](docs/DEVELOPER.fr.md), [English](docs/DEVELOPER.en.md)
+- [État final](docs/project/FINAL_STATUS.md), [suivi](docs/project/PROGRESS.md), [matrice](docs/project/TRACEABILITY_MATRIX.md), [jalons](docs/project/ROADMAP.md), [sécurité](SECURITY.md)
 
 ## Développement
 
@@ -20,7 +24,7 @@ Le générateur exige un dossier neuf. Les images RAW de la CLI utilisent des se
 
 ## Analyse rapide
 
-Utiliser `monthe list image.img --json` sur un volume FAT32, exFAT, NTFS ou EXT4 compatible. La commande retourne au plus 500 fichiers, leur identifiant, date locale disponible, état, nombre de fragments et SHA-256 des données lisibles. Pour la page suivante, ajouter le dernier identifiant après le chemin. Une empreinte calculée sur un fichier supprimé reste à comparer avec une référence. Les hypothèses de contiguïté restent suspectes. Aucun export sur disque dans cette version de la commande.
+Utiliser `monthe list image.img --json` sur un volume FAT32, exFAT, NTFS ou EXT4 compatible. La commande retourne au plus 500 fichiers, leur identifiant, date locale disponible, état, nombre de fragments et SHA-256 des données lisibles. Pour la page suivante, ajouter le dernier identifiant après le chemin. Une empreinte calculée sur un fichier supprimé reste à comparer avec une référence. Les hypothèses de contiguïté restent suspectes. La commande `list` n’écrit rien.
 
 ## Corpus FAT indépendant
 
@@ -28,7 +32,7 @@ Installer FATtools==1.1.23 et hexdump==3.3 dans un environnement Python isolé. 
 
 ## Analyse approfondie, export et imagerie
 
-- `monthe scan-image image.img [après] --json` cherche JPEG, PNG, PDF et ZIP. Les pages contiennent au plus 500 résultats. La validation porte sur la structure. Un résultat partiel ne garantit pas un fichier exploitable.
+- `monthe scan-image image.img [après] --json` cherche JPEG, PNG, PDF, ZIP, DOCX, XLSX, GIF et MP4. Les pages contiennent au plus 500 résultats. La validation porte sur la structure. Un résultat partiel ne garantit pas un fichier exploitable.
 - `monthe recover image.img quick 1 dossier --json` recalcule la liste et exporte le premier fichier. Utiliser deep pour les signatures. Garder la même source entre liste et export. Une copie vérifiée peut contenir un fichier partiel ou suspect. Ne jamais exécuter un fichier récupéré.
 - `monthe image image.img dossier --json` exige un répertoire vide sur un autre disque physique et environ deux fois la capacité source libre. Les segments et cartes restent sur la destination. Après interruption, ajouter --resume avec les mêmes chemins. Vérifier report.json, la couverture et le SHA-256. Le code 3 et incomplete.raw signalent des secteurs illisibles remplis de zéros. Arrêter en cas de bruit mécanique ou d’erreurs répétées. Le logiciel ne remplace pas un bloqueur matériel.
 - Pour rejouer le corpus de signatures avec pypdf 6.21.4, lancer `python fixtures/check_signatures.py target/release/monthe.exe`. Sous Linux, omettre .exe. Voir [limites et preuves](docs/sprints/SPRINT_03.md).
@@ -42,7 +46,7 @@ npm install --prefix tmp/l4 --ignore-scripts ext2fs@4.2.5
 $env:NODE_PATH="$pwd/tmp/l4/node_modules"
 $ext1=node fixtures/make_ext.cjs 1024
 $ext4=node fixtures/make_ext.cjs 4096
-$ntfs=./fixtures/make_ntfs.ps1 tmp/l4
+$ntfs=pwsh fixtures/make_ntfs.ps1 tmp/l4   # PowerShell 7 requis
 python fixtures/check_l4.py target/release/monthe.exe $ext1 $ext4 $ntfs
 ```
 

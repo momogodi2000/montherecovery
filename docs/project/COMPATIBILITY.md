@@ -9,6 +9,7 @@ Les résultats ci-dessous couvrent le binaire Windows x64 sur fichiers images. L
 | EXT4 | L4, 12/12 SHA-256 avec et sans MBR | Pas de journal à rejouer, de répertoires indexés, de données inline, creuses ou chiffrées. Pas de récupération d’inodes effacés. Les liens symboliques sont ignorés. |
 | NTFS | L4, 6/6 SHA-256 avec et sans MBR | Flux principal. Compression, listes d’attributs, flux creux et chiffrés non pris en charge. Les entrées supprimées sont suspectes. |
 | JPEG, PNG, PDF, ZIP | L1 et L3, échantillons structurels | Aucune garantie de décodage, archives limitées et PDF à références classiques |
+| GIF, MP4, DOCX, XLSX | carving/tests/formats.rs, octets synthétiques | Structure seulement, aucun fichier réel varié |
 | LUKS, BitLocker, EXT2/3 | Détection d’en-tête uniquement | Aucun déchiffrement, export ou montage |
 
 Une structure non prise en charge peut interrompre la liste du volume. Voir les rapports individuels pour les versions des outils et la portée des tests.

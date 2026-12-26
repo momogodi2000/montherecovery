@@ -17,3 +17,7 @@ devices --json a retourné un disque sans lecture brute. fixtures/generate.py a 
 ## Sortie
 
 T02 partiel. La preuve Windows sur image ne couvre ni une distribution Linux en exécution ni les supports de laboratoire. WSL sans distribution installée. Garder J1 ouvert, poursuivre les parseurs indépendants L2 sur images.
+
+## Complément du 26 décembre 2026
+diagnostic à quatre et six états (diagnose.rs), messages d’erreur avec action, inventaire signalant disque système et lecture seule, journal et réglages.
+Résultats d’essais actuels et points ouverts : [état final](../project/FINAL_STATUS.md). Les critères de sortie exigeant Linux ou du matériel restent non démontrés.

@@ -16,3 +16,6 @@ D5 p. 3–10 (SEC-02–06). Depuis une étiquette propre, produire NSIS/MSI et d
 I1 compte standard, I2 image connue, I3 export distinct, I4 refus source, I5 hors ligne, I6 reprise après fermeture, I7 simulation. D1 signature, D2 installation, D3 contrôles I1–7, D4 clé EXT4, D5 exFAT, D6 retrait, D7 confidentialité second compte, D8 réseau, D9 sauvegarde et restauration SQLite, D10 retour arrière obligatoire dès la deuxième publication, D11 désinstallation préservant les exports. Aucun défaut critique ou élevé ouvert.
 
 Mises à jour manuelles avec sauvegarde et contrôle integrity_check. Restaurer ancienne version et base si échec. Tri hebdomadaire, accusé sous sept jours, dépendances mensuelles. Clôture selon D6 p. 10–11 après justificatifs, coûts, responsables et signatures.
+
+## Automatisé
+Essais unitaires et d’intégration par caisse ; mutations à graine fixe (FAT, exFAT, NTFS, EXT4) et octets aléatoires derrière chaque signature ; interruption de la migration à chaque point de contrôle ; effacement sur cibles simulées et images ; interface avec IPC simulé (layout.mjs) ; corpus check_fat, check_l4, check_signatures ; mesures bench.py. Non automatisé : fuzzing guidé par couverture, matériel, Linux natif, installation propre, observation novice.

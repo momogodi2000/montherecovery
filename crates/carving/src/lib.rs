@@ -148,6 +148,7 @@ pub fn scan_from(
     .map_err(|_| BlockError::Invalid("patterns"))?;
     let mut pos = start;
     let mut buf = vec![0; window];
+    let mut markers = document::Markers::default();
     while pos < src.len() {
         let n = (src.len() - pos).min(window as u64) as usize;
         src.read_at(pos, &mut buf[..n])?;
@@ -164,7 +165,7 @@ pub fn scan_from(
             let (ext, (len, confidence)) = match hit.pattern().as_usize() {
                 0 => ("png", png(src, offset)?),
                 1 => ("jpg", jpeg(src, offset)?),
-                2 => ("pdf", document::pdf(src, offset)?),
+                2 => ("pdf", document::pdf(src, offset, &mut markers)?),
                 4 | 5 => ("gif", media::gif(src, offset)?),
                 6 => {
                     // The tag sits four bytes after the start of its box.

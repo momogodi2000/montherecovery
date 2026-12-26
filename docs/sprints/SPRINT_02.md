@@ -17,3 +17,7 @@ Sous Windows, 28 tests réussis. Formatage, check, Clippy strict et build releas
 ## Contre-essai indépendant
 
 Le générateur fixtures/check_fat.py crée deux images de 64 Mio avec FATtools 1.1.23. Le premier essai a retrouvé 3/3 fichiers FAT32 puis la génération exFAT a échoué sur cp65001. Le générateur fixe désormais la page de code CP850 uniquement pendant le formatage du fichier temporaire. Nouvelle exécution Windows du binaire release réussie sur 6/6 fichiers, dont deux supprimés et deux noms longs sous répertoire. SHA-256 des deux sources inchangé. Étape ajoutée à la CI. La condition L2 est satisfaite sur ce corpus Windows. Les limites précédentes restent applicables.
+
+## Complément du 26 décembre 2026
+Essais de mutation FAT32/exFAT à graine fixe ; corpus check_fat rejoué.
+Résultats d’essais actuels et points ouverts : [état final](../project/FINAL_STATUS.md). Les critères de sortie exigeant Linux ou du matériel restent non démontrés.

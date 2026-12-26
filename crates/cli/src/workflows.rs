@@ -110,7 +110,6 @@ pub fn migration(args: &[String]) -> Result<Value, BlockError> {
 
 /// `erase-plan <image|disk:id>`: identity, method, limits and refusals. Nothing is written.
 pub fn erase_plan(target: &str) -> Result<Value, BlockError> {
-    use privileged_helper::Backend;
     if let Some(id) = target.strip_prefix("disk:") {
         let disk = inventory::list()?
             .into_iter()

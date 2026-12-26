@@ -22,3 +22,7 @@ Les 33 tests Rust passent, ainsi que cargo fmt --all -- --check, cargo check --w
 ## Sortie et suite
 
 Critère archives satisfait sur le corpus décrit. T01–03, T05 et T06 restent partiels au niveau produit. Un seul disque inventorié. Export et imagerie entre deux supports physiques, débranchement et essais Linux restent à démontrer. Prochain lot indépendant en S9 — lecteurs NTFS et EXT4, corpus inter-systèmes et limites publiées.
+
+## Complément du 26 décembre 2026
+Signatures GIF, MP4, DOCX, XLSX (carving/tests/formats.rs) ; export annulable et image interruptible ; correction de la relecture quadratique PDF.
+Résultats d’essais actuels et points ouverts : [état final](../project/FINAL_STATUS.md). Les critères de sortie exigeant Linux ou du matériel restent non démontrés.

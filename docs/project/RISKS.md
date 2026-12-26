@@ -9,3 +9,6 @@
 | Faux positif | Motiver la confiance, contrôler la structure et corriger en priorité une validation erronée. | D5 p. 9, REC-05 |
 | Paquet compromis | Signature, SBOM, empreintes et vérification sur second poste. Clé hors dépôt, révocation documentée. | D5 p. 4–7, SEC-04 |
 | Matériel ou revue manquants | Documenter non testé, maintenir les opérations non validées désactivées. | D6 p. 10, J4 |
+| Écriture réelle jamais essayée | Fonction désactivée ; laboratoire et revue avant toute activation. | J4, D3 ADR 08 |
+| Portabilité Linux non prouvée | Exécuter la CI et la recette sur poste Linux avant toute annonce. | D4 p. 12 |
+| Signatures très denses lentes (262 144 candidats en 5 s) | Résultats paginés, annulation ; surveiller sur supports réels. | PERF-05 |

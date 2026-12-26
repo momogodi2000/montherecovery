@@ -7,3 +7,8 @@
 - D3 p. 8 et D1 p. 8 (VER-01, SAFE-06). Une relecture échantillonnée peut être rapportée, sans succès intégral. EFF-03/04 et VER-02 restent reportés conformément à D1.
 - D1 p. 7, D4 p. 11 (IMG, FOR). L’imagerie dépend des contrôles de destination L3. Les rapports s’appuient sur les sessions L5. Ces affectations complètent le calendrier qui ne les détaillait pas.
 - D5 p. 4–6 et D1 p. 14 (SEC-04). Les versions minimales, modèles validés, certificats et date de lancement restent ouverts. Aucune publication externe automatique.
+- ADR 08 (SAFE-01, EFF-02). L’écriture réelle reste désactivée à la compilation jusqu’à la revue indépendante. Ni l’interface ni la CLI ne lient l’assistant d’écriture.
+- EFF-01 (S) non réalisé. Le formatage est confié à l’outil du système ; l’application vérifie que le volume désigné est vide avant de restaurer.
+- D3 p. 9–10. Le schéma documenté n’a pas les champs mode, taille et date nécessaires à la reprise ; ils sont ajoutés, avec migration versionnée (schéma 2 : empreintes et exports).
+- rusqlite 0.37 remplacé par 0.41 (RUSTSEC-2026-0459).
+- La version reste 0.1.0 : les conditions de 1.0.0-rc.1 (D4 p. 12) ne sont pas réunies.
