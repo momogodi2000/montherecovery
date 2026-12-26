@@ -192,7 +192,7 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 | A0 | – | docs, AGENTS.md | fait (26/12/2026) | voir `git log AGENTS.md` | – |
 | A1 | CI verte, propriétaire | dist-release | bloqué : zip absent de `~/Downloads` (26/12/2026) | | |
 | A2 | A0 | explorer/, style, evidence | fait (26/12/2026) : trois panneaux, liste virtualisée, filtre « supprimés » | voir `git log apps/desktop/src/explorer` | filtre « trouvés par signature » (chaque analyse est d'un seul mode), export depuis le menu contextuel, Linux réel |
-| A3 | A2 | platform, main.rs, Drives | à faire | | |
+| A3 | A2 | platform, main.rs, Drives | fait (26/12/2026) : série, média, table, non alloué, détection à chaud, retrait = analyse interrompue et reprenable | voir `git log crates/platform` | branchement/retrait physique réel, Linux réel (netlink compilé seulement) |
 | A4 | A3 | errors.rs, main.rs, App | à faire | | |
 | A5 | A3 | platform, reader, main.rs | à faire | | |
 | A6 | A4 | privileged-helper, channel, installer, CI | à faire | | |

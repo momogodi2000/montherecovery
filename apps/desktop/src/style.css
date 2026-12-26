@@ -608,6 +608,10 @@ dd {
   }
 }
 
+.drives .more {
+  grid-column: 2 / -1;
+  font-size: 0.875rem;
+}
 /* Results: filters, files, details. */
 main:has(.panes) fieldset {
   max-width: none;

@@ -96,6 +96,11 @@ export type Disk = {
   bytes: number;
   sector: number;
   system: boolean;
+  serial: string | null;
+  read_only: boolean;
+  media?: string | null;
+  table?: string | null;
+  unallocated?: number | null;
   volumes: Volume[];
 };
 export type Volume = {

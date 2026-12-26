@@ -632,7 +632,15 @@ impl Store {
             Err(BlockError::Invalid("CANCELLED")) => "cancelled",
             Err(e) => {
                 let code = scan_error(e);
-                self.state(id, "failed", code)?;
+                // What was found before the failure is kept, and a removed medium
+                // leaves a scan that can be resumed, not a failed one.
+                self.persist(id, cursor.get(), &batch.borrow())?;
+                let state = if code == "DEVICE_GONE" {
+                    "interrupted"
+                } else {
+                    "failed"
+                };
+                self.state(id, state, code)?;
                 return Err(code);
             }
         };

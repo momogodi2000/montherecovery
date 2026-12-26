@@ -108,3 +108,46 @@ fn summary_counts_results_by_type() {
     assert_eq!(summary.len(), 1);
     assert_eq!((summary[0].0.as_str(), summary[0].1), ("pdf", 3));
 }
+
+/// Reads like the fixture until the medium is pulled out, a third of the way in.
+struct Unplugged(MemSource, std::sync::atomic::AtomicBool);
+impl recovery_core::block::BlockSource for Unplugged {
+    fn len(&self) -> u64 {
+        self.0.len()
+    }
+    fn sector_size(&self) -> u32 {
+        512
+    }
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), recovery_core::block::BlockError> {
+        use std::sync::atomic::Ordering::Relaxed;
+        // The session fingerprint reads 64 KiB samples; the scan reads windows.
+        if self.1.load(Relaxed) && offset > 1 << 19 && buf.len() != 65536 {
+            return Err(recovery_core::block::BlockError::Io(
+                std::io::ErrorKind::NotFound.into(),
+            ));
+        }
+        self.0.read_at(offset, buf)
+    }
+}
+
+#[test]
+fn a_removed_medium_keeps_results_and_resumes() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("sessions.db")).unwrap();
+    let disk = Unplugged(fixture(), AtomicBool::new(false));
+    let id = store.create(&disk, "k", "deep").unwrap();
+    disk.1.store(true, Relaxed);
+    assert_eq!(
+        store.run(id, &disk, "k", &AtomicU8::new(0), |_, _| {}),
+        Err("DEVICE_GONE")
+    );
+    let job = store.jobs().unwrap().remove(0);
+    assert_eq!(job.state, "interrupted");
+    assert!(job.count >= 1, "{job:?}");
+    disk.1.store(false, Relaxed);
+    store
+        .run(id, &disk, "k", &AtomicU8::new(0), |_, _| {})
+        .unwrap();
+    assert_eq!(store.jobs().unwrap()[0].count, 3);
+}

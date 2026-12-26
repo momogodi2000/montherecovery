@@ -493,10 +493,16 @@ impl Desktop {
 fn list_devices() -> Result<Value> {
     let disks = inventory::list().map_err(|e| errors::code(&e))?;
     let details = monthe_platform::volume_details(&disks);
+    let facts = monthe_platform::disk_details(&disks);
     Ok(disks
         .iter()
         .map(|d| {
             let mut value = json!(d);
+            if let Some(f) = facts.iter().find(|f| f.disk == d.id) {
+                value["media"] = json!(f.media);
+                value["table"] = json!(f.table);
+                value["unallocated"] = json!(f.unallocated);
+            }
             value["volumes"] = json!(details
                 .iter()
                 .filter(|v| v.disk == d.id)
@@ -564,6 +570,10 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            let drives = app.handle().clone();
+            monthe_platform::watch_drives(move || {
+                let _ = drives.emit("drives-changed", ());
+            });
             let dir = app.path().local_data_dir()?.join(if cfg!(windows) {
                 "MontheRecovery"
             } else {

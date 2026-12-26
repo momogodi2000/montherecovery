@@ -239,7 +239,18 @@ function App() {
       if (Date.now() - read.current > 5000) scanDrives();
     };
     window.addEventListener("focus", back);
-    return () => window.removeEventListener("focus", back);
+    // One plug or unplug arrives as a burst: read once it has settled.
+    let timer = 0;
+    const plugged = listen("drives-changed", () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(scanDrives, 800);
+    });
+    plugged.catch(handle);
+    return () => {
+      window.removeEventListener("focus", back);
+      clearTimeout(timer);
+      plugged.then((off) => off()).catch(() => {});
+    };
   }, []);
   useEffect(() => {
     rpc<Settings>("get_settings")

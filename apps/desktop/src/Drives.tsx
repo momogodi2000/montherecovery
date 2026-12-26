@@ -159,6 +159,46 @@ export function Drives({
                         ))}
                     </dl>
                   )}
+                  <details className="more">
+                    <summary>
+                      {t("Détails du support", "Drive details")}
+                    </summary>
+                    <dl>
+                      {(
+                        [
+                          [t("Numéro de série", "Serial number"), d.serial],
+                          [t("Type de média", "Media type"), d.media],
+                          [
+                            t("Table de partitions", "Partition table"),
+                            d.table,
+                          ],
+                          [
+                            t("Espace non alloué", "Unallocated space"),
+                            d.unallocated == null ? null : bytes(d.unallocated),
+                          ],
+                          [
+                            t("Taille de secteur", "Sector size"),
+                            `${d.sector}`,
+                          ],
+                          [
+                            t("Protégé en écriture", "Write protected"),
+                            d.read_only ? t("oui", "yes") : t("non", "no"),
+                          ],
+                        ] as [string, string | null | undefined][]
+                      ).map(([name, value]) => (
+                        <div key={name}>
+                          <dt>{name}</dt>
+                          <dd>
+                            {value?.trim() ||
+                              t(
+                                "non communiqué par le système",
+                                "not reported by the system",
+                              )}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
                   {bad && (
                     <p className="alert" role="alert">
                       <CircleAlert />

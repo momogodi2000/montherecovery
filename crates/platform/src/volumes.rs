@@ -17,6 +17,125 @@ pub struct VolumeDetail {
     pub mounts: Vec<String>,
 }
 
+/// Facts about a whole medium that are not part of its identity. `None` means the
+/// system did not say, never a guess.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DiskDetail {
+    pub disk: String,
+    /// "HDD", "SSD" or "SCM".
+    pub media: Option<&'static str>,
+    /// "GPT", "MBR" or "none".
+    pub table: Option<&'static str>,
+    /// Bytes outside every partition, only when there is a partition table.
+    pub unallocated: Option<u64>,
+}
+
+fn outside_partitions(disk: &Disk, table: Option<&str>) -> Option<u64> {
+    matches!(table, Some("GPT" | "MBR")).then(|| {
+        disk.volumes
+            .iter()
+            .fold(disk.bytes, |left, p| left.saturating_sub(p.bytes))
+    })
+}
+
+#[cfg(windows)]
+pub fn disk_details(disks: &[Disk]) -> Vec<DiskDetail> {
+    use serde::Deserialize;
+    use wmi::WMIConnection;
+    #[derive(Deserialize)]
+    #[serde(rename_all = "PascalCase")]
+    struct Table {
+        number: u32,
+        partition_style: u16,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "PascalCase")]
+    struct Media {
+        device_id: String,
+        media_type: u16,
+    }
+    let conn = WMIConnection::with_namespace_path(r"ROOT\Microsoft\Windows\Storage").ok();
+    let tables: Vec<Table> = conn
+        .as_ref()
+        .and_then(|c| {
+            c.raw_query("SELECT Number,PartitionStyle FROM MSFT_Disk")
+                .ok()
+        })
+        .unwrap_or_default();
+    let media: Vec<Media> = conn
+        .as_ref()
+        .and_then(|c| {
+            c.raw_query("SELECT DeviceId,MediaType FROM MSFT_PhysicalDisk")
+                .ok()
+        })
+        .unwrap_or_default();
+    disks
+        .iter()
+        .map(|disk| {
+            let table = tables
+                .iter()
+                .find(|t| t.number.to_string() == disk.id)
+                .and_then(|t| match t.partition_style {
+                    1 => Some("MBR"),
+                    2 => Some("GPT"),
+                    _ => None,
+                });
+            DiskDetail {
+                disk: disk.id.clone(),
+                media: media.iter().find(|m| m.device_id == disk.id).and_then(|m| {
+                    match m.media_type {
+                        3 => Some("HDD"),
+                        4 => Some("SSD"),
+                        5 => Some("SCM"),
+                        _ => None,
+                    }
+                }),
+                table,
+                unallocated: outside_partitions(disk, table),
+            }
+        })
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+pub fn disk_details(disks: &[Disk]) -> Vec<DiskDetail> {
+    disks
+        .iter()
+        .map(|disk| {
+            let sys = format!("/sys/class/block/{}", disk.id);
+            let read = |name: &str| {
+                std::fs::read_to_string(format!("{sys}/{name}"))
+                    .map(|s| s.trim().to_owned())
+                    .unwrap_or_default()
+            };
+            let data = std::fs::read_to_string(format!("/run/udev/data/b{}", read("dev")))
+                .unwrap_or_default();
+            let table = match udev_value(&data, "ID_PART_TABLE_TYPE").as_str() {
+                "gpt" => Some("GPT"),
+                "dos" => Some("MBR"),
+                _ => None,
+            };
+            // USB and card adapters often report every medium as rotating.
+            let media = match (disk.bus.as_str(), read("queue/rotational").as_str()) {
+                ("nvme" | "sata", "0") => Some("SSD"),
+                ("sata", "1") => Some("HDD"),
+                _ => None,
+            };
+            DiskDetail {
+                disk: disk.id.clone(),
+                media,
+                table,
+                unallocated: outside_partitions(disk, table),
+            }
+        })
+        .collect()
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn disk_details(_: &[Disk]) -> Vec<DiskDetail> {
+    Vec::new()
+}
+
 #[cfg(windows)]
 pub fn volume_details(disks: &[Disk]) -> Vec<VolumeDetail> {
     use serde::Deserialize;
@@ -153,11 +272,36 @@ fn udev_lines() {
     assert_eq!(udev_value(data, "ID_FS"), "");
 }
 
+#[test]
+fn unallocated_needs_a_partition_table() {
+    let disk = Disk {
+        id: "1".into(),
+        model: String::new(),
+        serial: None,
+        bus: "USB".into(),
+        bytes: 1000,
+        sector: 512,
+        physical_sector: 512,
+        volumes: vec![super::PartitionInfo {
+            id: "1".into(),
+            bytes: 900,
+            mounts: Vec::new(),
+        }],
+        system: false,
+        read_only: false,
+    };
+    assert_eq!(outside_partitions(&disk, Some("GPT")), Some(100));
+    assert_eq!(outside_partitions(&disk, None), None);
+}
+
 #[cfg(windows)]
 #[test]
 #[ignore = "reads this computer's volume list"]
 fn live_volumes() {
     let disks = super::inventory().unwrap();
+    for d in disk_details(&disks) {
+        println!("{d:?}");
+    }
     let details = volume_details(&disks);
     assert!(details.iter().any(|v| v.free.is_some() && !v.fs.is_empty()));
     for v in details {
