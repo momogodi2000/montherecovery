@@ -55,9 +55,7 @@ fn valid(data: &[u8], directory: usize, count: usize) -> Option<&'static str> {
     let mut total = 0usize;
     let mut names = HashSet::new();
     for _ in 0..count {
-        let Some(h) = data.get(pos..pos + 46) else {
-            return None;
-        };
+        let h = data.get(pos..pos + 46)?;
         if &h[..4] != b"PK\x01\x02" || le16(h, 34) != 0 || le32(h, 38) >> 28 == 0xa {
             return None;
         }
@@ -74,12 +72,8 @@ fn valid(data: &[u8], directory: usize, count: usize) -> Option<&'static str> {
             return None;
         }
         let n = le16(h, 28) as usize;
-        let Some(name) = data.get(pos + 46..pos + 46 + n) else {
-            return None;
-        };
-        let Some(key) = filename(name) else {
-            return None;
-        };
+        let name = data.get(pos + 46..pos + 46 + n)?;
+        let key = filename(name)?;
         if !names.insert(key) {
             return None;
         }
@@ -87,9 +81,7 @@ fn valid(data: &[u8], directory: usize, count: usize) -> Option<&'static str> {
         if local != previous {
             return None;
         }
-        let Some(l) = data.get(local..local + 30) else {
-            return None;
-        };
+        let l = data.get(local..local + 30)?;
         if &l[..4] != b"PK\x03\x04"
             || l[6..10] != h[8..12]
             || (flags & 8 == 0 && l[14..26] != h[16..28])

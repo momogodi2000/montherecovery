@@ -10,7 +10,15 @@ workspace = true
 [dependencies]
 recovery-core = { path = "../recovery-core" }
 serde_json.workspace = true
+storage-manager = { path = "../storage-manager" }
+sanitize = { path = "../sanitize" }
+fs2 = "0.4.3"
+privileged-helper = { path = "../privileged-helper" }
+evidence = { path = "../evidence" }
 
 [[bin]]
 name = "monthe"
 path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3"

@@ -153,10 +153,10 @@ pub struct Destination<'a> {
     disk: String,
 }
 impl Destination<'_> {
-    pub(crate) fn folder(&self) -> &Path {
+    pub fn folder(&self) -> &Path {
         &self.path
     }
-    pub(crate) fn confirm(&self, path: &Path) -> Result<()> {
+    pub fn confirm(&self, path: &Path) -> Result<()> {
         self.owner.confirm()?;
         if physical(path)? != self.disk {
             return Err(invalid("IDENTITY_CHANGED"));

@@ -77,9 +77,7 @@ fn component(name: &str) -> String {
 }
 
 fn numbered(path: &str, n: u32) -> String {
-    let (dir, name) = path
-        .rsplit_once('/')
-        .map_or(("", path), |(d, n)| (d, n));
+    let (dir, name) = path.rsplit_once('/').map_or(("", path), |(d, n)| (d, n));
     let name = match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => format!("{stem} ({n}).{ext}"),
         _ => format!("{name} ({n})"),

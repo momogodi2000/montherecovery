@@ -1,14 +1,25 @@
+mod workflows;
+
 use recovery_core::{
     block::{inventory, *},
     carve::scan,
-    partition::*,
-    probe::*,
+    diagnose::diagnose,
+    errors,
 };
 use serde_json::{json, Value};
 use std::{path::Path, process::ExitCode};
 
-fn run(args: &[String]) -> Result<Value, BlockError> {
+fn run(args: &[String], renames: bool) -> Result<Value, BlockError> {
     let cmd = args[0].as_str();
+    match cmd {
+        "sessions" => return workflows::history(&args[1]),
+        "report" => return workflows::report(args),
+        "migrate-plan" => return workflows::migrate_plan(args, renames),
+        "migrate" => return workflows::migrate(args, renames),
+        "migration" => return workflows::migration(args),
+        "erase-plan" => return workflows::erase_plan(&args[1]),
+        _ => (),
+    }
     if cmd == "devices" {
         return Ok(json!({"disks":inventory::list()?}));
     }
@@ -121,26 +132,16 @@ fn run(args: &[String]) -> Result<Value, BlockError> {
             result["candidates"] = json!(candidates);
         }
         _ => {
-            let kind = probe(source, 0)?;
-            result["format"] = json!(format!("{kind:?}"));
-            result["advice"] = json!(advice(kind));
-            if kind == FsKind::Unknown {
-                let (_, issues) = read_mbr(source)?;
-                result["mbr_anomalies"] = json!(format!("{issues:?}"));
-                if source.len() >= 2 * u64::from(source.sector_size()) {
-                    let (primary, backup) = check_gpt(source)?;
-                    result["gpt_crc"] =
-                        json!({"primary":format!("{primary:?}"),"backup":format!("{backup:?}")});
-                }
-                let ss = u64::from(source.sector_size());
-                let mut found = vec![];
-                for p in volumes(source)? {
-                    let part = Volume::new(source, p.first_lba * ss, p.sectors * ss)?;
-                    let fs = probe(&part, 0)?;
-                    found.push(json!({"first_lba":p.first_lba,"bytes":part.len(),"format":format!("{fs:?}"),"advice":advice(fs)}))
-                }
-                result["volumes"] = json!(found);
-            }
+            let diagnosis = diagnose(source)?;
+            let format = diagnosis
+                .volumes
+                .iter()
+                .find(|v| v.start == 0)
+                .map_or("Unknown", |v| v.format.as_str());
+            result["format"] = json!(format);
+            result["advice"] = json!(diagnosis.advice_fr);
+            result["diagnosis"] =
+                serde_json::to_value(&diagnosis).map_err(|_| BlockError::Invalid("report"))?;
         }
     }
     Ok(result)
@@ -161,6 +162,8 @@ fn main() -> ExitCode {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
     let machine = args.iter().any(|a| a == "--json");
     args.retain(|a| a != "--json");
+    let renames = args.iter().any(|a| a == "--accept-renames");
+    args.retain(|a| a != "--accept-renames");
     if !matches!(
         (args.first().map(String::as_str), args.len()),
         (Some("devices"), 1)
@@ -169,12 +172,16 @@ fn main() -> ExitCode {
             | (Some("image"), 3 | 4)
             | (Some("scan-image"), 2 | 3)
             | (Some("verify" | "list"), 2 | 3)
-    ) || (args.len() == 4 && args[3] != "--resume")
+            | (Some("sessions" | "erase-plan"), 2)
+            | (Some("report"), 6)
+            | (Some("migrate-plan" | "migrate"), 4)
+            | (Some("migration"), 3 | 4)
+    ) || (args[0] == "image" && args.len() == 4 && args[3] != "--resume")
     {
-        eprintln!("usage: monthe [--json] devices | image <source> <folder> [--resume] | recover <source> <quick|deep> <id> <folder> | list <image|disk:id> [after] | inspect <image|disk:id> | scan-image <image|disk:id> | verify <image|disk:id> [sha256]");
+        eprintln!("usage: monthe [--json] devices | image <source> <folder> [--resume] | recover <source> <quick|deep> <id> <folder> | list <image|disk:id> [after] | inspect <image|disk:id> | scan-image <image|disk:id> | verify <image|disk:id> [sha256] | sessions <db> | report <db> <job> <json|csv|pdf> <file> <operator> | erase-plan <image|disk:id> | migrate-plan <source> <fat32|exfat|ntfs|ext4> <folder> | migrate <source> <fs> <folder> [--accept-renames] | migration <folder> <status|authorize|reformatted|restore|rollback> [value]");
         return ExitCode::from(2);
     }
-    match run(&args) {
+    match run(&args, renames) {
         Ok(v) => {
             if machine {
                 println!("{v}")
@@ -190,16 +197,9 @@ fn main() -> ExitCode {
             }
         }
         Err(e) => {
-            let code = match e {
-                BlockError::Invalid(code) => code,
-                BlockError::OutOfBounds { .. } => "OUT_OF_BOUNDS",
-                BlockError::Io(err) => match err.kind() {
-                    std::io::ErrorKind::PermissionDenied => "ACCESS_DENIED",
-                    std::io::ErrorKind::NotFound => "DEVICE_GONE",
-                    _ => "IO_ERROR",
-                },
-            };
-            let error = json!({"v":1,"ok":false,"error":{"code":code,"action":"Vérifiez le support, les droits et les paramètres. Ne pas formater."}});
+            let code = errors::code(&e);
+            let help = errors::guidance(code);
+            let error = json!({"v":1,"ok":false,"error":{"code":code,"message":help.message_fr,"action":help.action_fr}});
             eprintln!("{error}");
             ExitCode::FAILURE
         }

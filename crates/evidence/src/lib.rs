@@ -129,8 +129,10 @@ fn render(sample: &[u8], total: u64) -> Preview {
         }
         Err(_) => None,
     };
-    let printable =
-        |t: &str| !t.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'));
+    let printable = |t: &str| {
+        !t.chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+    };
     match text.filter(|t| printable(t)) {
         Some(t) => Preview {
             kind: "text",
@@ -201,9 +203,12 @@ impl Store {
         match version {
             0 => {
                 tx.execute_batch(include_str!("schema.sql")).map_err(db)?;
-                tx.execute_batch(include_str!("schema_v2.sql")).map_err(db)?
+                tx.execute_batch(include_str!("schema_v2.sql"))
+                    .map_err(db)?
             }
-            1 => tx.execute_batch(include_str!("schema_v2.sql")).map_err(db)?,
+            1 => tx
+                .execute_batch(include_str!("schema_v2.sql"))
+                .map_err(db)?,
             2 => (),
             _ => return Err("SCHEMA_VERSION"),
         }
@@ -404,8 +409,7 @@ impl Store {
                 insert
                     .execute(params![
                         id, at, ext, e.path, e.size, e.modified, e.deleted, ranges, e.status,
-                        e.reason,
-                        digest
+                        e.reason, digest
                     ])
                     .map_err(db)?;
             }

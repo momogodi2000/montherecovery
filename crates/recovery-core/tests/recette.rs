@@ -192,7 +192,7 @@ fn id(serial: &str) -> Identity {
         model: "USB LABO".into(),
         serial: Some(serial.into()),
         size: 1000,
-    ..Default::default()
+        ..Default::default()
     }
 }
 fn running() -> ErasePlan {

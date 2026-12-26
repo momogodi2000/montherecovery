@@ -42,14 +42,11 @@ impl Journal {
                 .file_name()
                 .to_str()
                 .is_some_and(|n| n.starts_with("monthe-") && n.ends_with(".log"));
-            let expired = entry
-                .metadata()
-                .and_then(|m| m.modified())
-                .is_ok_and(|t| {
-                    SystemTime::now()
-                        .duration_since(t)
-                        .is_ok_and(|age| age > limit)
-                });
+            let expired = entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| {
+                SystemTime::now()
+                    .duration_since(t)
+                    .is_ok_and(|age| age > limit)
+            });
             if ours && expired {
                 fs::remove_file(entry.path())?;
             }
@@ -105,6 +102,8 @@ mod tests {
         let text = std::fs::read_to_string(file.path()).unwrap();
         assert!(text.contains("SCAN_START <path>.img") && !text.contains("alice"));
         assert!(text.contains("XFORGED disk:2") && text.lines().count() == 2);
-        assert!(text.lines().all(|l| l.split(' ').next().unwrap().ends_with('Z')));
+        assert!(text
+            .lines()
+            .all(|l| l.split(' ').next().unwrap().ends_with('Z')));
     }
 }

@@ -143,7 +143,9 @@ fn reformatting_is_impossible_without_a_successful_comparison() {
     assert!(m.authorize(backup.path(), &phrase, &mut go).is_err());
     fs::write(backup.path().join("data/notes.txt"), b"bonjour").unwrap();
     m.compare(backup.path(), &tree, &mut go).unwrap();
-    assert!(m.authorize(backup.path(), "REFORMATER autre", &mut go).is_err());
+    assert!(m
+        .authorize(backup.path(), "REFORMATER autre", &mut go)
+        .is_err());
     m.authorize(backup.path(), &phrase, &mut go).unwrap();
     // A volume that still holds files is not a reformatted one.
     assert!(m

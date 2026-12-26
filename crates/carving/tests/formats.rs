@@ -90,7 +90,10 @@ fn zip(names: &[&str], streamed: bool) -> Vec<u8> {
 #[test]
 fn gif_is_validated_to_its_trailer_and_truncation_is_partial() {
     let file = gif();
-    assert_eq!(scan(&file), [(700, file.len() as u64, "gif", Confidence::Validated)]);
+    assert_eq!(
+        scan(&file),
+        [(700, file.len() as u64, "gif", Confidence::Validated)]
+    );
     let cut = scan(&file[..file.len() - 1]);
     assert_eq!(cut[0].3, Confidence::Partial);
 }
@@ -100,7 +103,10 @@ fn mp4_needs_movie_and_data_boxes() {
     let mut file = atom(b"ftyp", b"isom\0\0\0\x01mp42");
     file.extend(atom(b"moov", &[1; 40]));
     file.extend(atom(b"mdat", &[2; 100]));
-    assert_eq!(scan(&file), [(700, file.len() as u64, "mp4", Confidence::Validated)]);
+    assert_eq!(
+        scan(&file),
+        [(700, file.len() as u64, "mp4", Confidence::Validated)]
+    );
     let header_only = atom(b"ftyp", b"isom\0\0\0\x01mp42");
     assert_eq!(scan(&header_only)[0].3, Confidence::Partial);
 }

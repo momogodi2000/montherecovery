@@ -8,3 +8,23 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+sanitize = { path = "../sanitize" }
+block-io = { path = "../block-io", optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[features]
+default = []
+# Physical drives. Off by default until the independent review (J4, ADR 08).
+device-write = ["dep:block-io"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[[bin]]
+name = "monthe-eraser"
+path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3"

@@ -145,7 +145,7 @@ pub fn scan_from(
         b"GIF89a",
         b"ftyp",
     ])
-        .map_err(|_| BlockError::Invalid("patterns"))?;
+    .map_err(|_| BlockError::Invalid("patterns"))?;
     let mut pos = start;
     let mut buf = vec![0; window];
     while pos < src.len() {

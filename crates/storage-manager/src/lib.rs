@@ -145,8 +145,8 @@ impl Migration {
         if fs::metadata(&path)?.len() > 512 << 20 {
             return Err(invalid("migration journal"));
         }
-        let m: Self = serde_json::from_slice(&fs::read(path)?)
-            .map_err(|_| invalid("migration journal"))?;
+        let m: Self =
+            serde_json::from_slice(&fs::read(path)?).map_err(|_| invalid("migration journal"))?;
         let safe = |p: &str| {
             !p.is_empty()
                 && p.split('/')
@@ -160,9 +160,7 @@ impl Migration {
 
     fn save(&self, folder: &Path) -> Result<()> {
         let mut tmp = tempfile::NamedTempFile::new_in(folder)?;
-        tmp.write_all(
-            &serde_json::to_vec_pretty(self).map_err(|_| invalid("migration journal"))?,
-        )?;
+        tmp.write_all(&serde_json::to_vec_pretty(self).map_err(|_| invalid("migration journal"))?)?;
         tmp.as_file().sync_all()?;
         tmp.persist(folder.join(JOURNAL)).map_err(|e| e.error)?;
         Ok(())
@@ -264,12 +262,7 @@ impl Migration {
     }
 
     /// Resumable and never overwrites a different file.
-    pub fn restore(
-        &mut self,
-        folder: &Path,
-        volume: &Path,
-        check: &mut Checkpoint,
-    ) -> Result<()> {
+    pub fn restore(&mut self, folder: &Path, volume: &Path, check: &mut Checkpoint) -> Result<()> {
         self.require(&[Stage::Reformatted, Stage::Restored])?;
         self.copy_back(folder, volume, check)?;
         self.advance(folder, Stage::Restored, check)

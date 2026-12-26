@@ -73,8 +73,14 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "cli"
 version = "0.1.0"
 dependencies = [
+ "evidence",
+ "fs2",
+ "privileged-helper",
  "recovery-core",
+ "sanitize",
  "serde_json",
+ "storage-manager",
+ "tempfile",
 ]
 
 [[package]]
@@ -363,6 +369,15 @@ checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
 [[package]]
 name = "privileged-helper"
 version = "0.1.0"
+dependencies = [
+ "block-io",
+ "libc",
+ "sanitize",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
 
 [[package]]
 name = "proc-macro2"
@@ -439,6 +454,9 @@ dependencies = [
 [[package]]
 name = "sanitize"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "serde"
