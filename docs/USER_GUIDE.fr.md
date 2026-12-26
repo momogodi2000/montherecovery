@@ -9,7 +9,7 @@ Version 0.1.0, non signée, non validée sur matériel. Elle convient à des ess
 - Des données écrasées, ou effacées par TRIM sur un SSD, sont en général perdues.
 
 ## Installation
-Windows 11 x64 : lancez l’installateur `.msi` ou `-setup.exe`. Vérifiez d’abord son empreinte avec le fichier `SHA256SUMS` :
+Windows 11 x64 : lancez l’installateur `-windows-x64-setup.exe` (installation sous Program Files). Vérifiez d’abord son empreinte avec le fichier `SHA256SUMS` :
 
 ```powershell
 Get-FileHash .\nom-du-paquet -Algorithm SHA256

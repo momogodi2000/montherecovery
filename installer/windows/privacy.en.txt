@@ -1,0 +1,15 @@
+﻿PRIVACY
+
+Monthe Recovery works offline, without an account and without telemetry. The application sends no data over the network. The interface is displayed by the Windows Microsoft Edge WebView2 component, which is subject to Microsoft's privacy rules.
+
+These stay on this computer:
+- scan history (names, sizes and digests of the files found, identity of the source), in %LOCALAPPDATA%\MontheRecovery;
+- settings and technical logs, in the same place. Path masking is on by default and logs are kept for 30 days;
+- the files, images and reports you export, wherever you choose.
+
+The installer records the accepted licence version and the installation date in this computer's registry. That information is not sent to anyone.
+
+Uninstalling keeps your data unless you ask for it to be removed.
+
+This text describes how the software behaves. A lawyer has not reviewed it yet.
+Contact: yvangodimomo@gmail.com

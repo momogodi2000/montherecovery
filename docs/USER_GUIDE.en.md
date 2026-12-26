@@ -9,7 +9,7 @@ Version 0.1.0, unsigned, not validated on hardware. Use it for trials on images 
 - Overwritten data, or data discarded by TRIM on an SSD, is usually lost.
 
 ## Installation
-Windows 11 x64: run the `.msi` or `-setup.exe` installer. Check its digest against `SHA256SUMS` first:
+Windows 11 x64: run the `-windows-x64-setup.exe` installer (it installs under Program Files). Check its digest against `SHA256SUMS` first:
 
 ```powershell
 Get-FileHash .\package-name -Algorithm SHA256

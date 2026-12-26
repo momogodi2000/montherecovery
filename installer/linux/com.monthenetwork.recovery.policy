@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>ETS MONTHE NETWORK</vendor>
+  <vendor_url>https://monthenetwork.com</vendor_url>
+  <action id="com.monthenetwork.recovery.read-disk">
+    <description>Read a physical disk</description>
+    <description xml:lang="fr">Lire un disque physique</description>
+    <message>Monthe Recovery needs permission to read a physical disk. It will not write to it.</message>
+    <message xml:lang="fr">Monthe Recovery demande à lire un disque physique. Il n'y écrira pas.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/monthe-recovery/monthe-reader</annotate>
+  </action>
+</policyconfig>

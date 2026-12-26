@@ -28,13 +28,14 @@
     ],
     "licenseFile": "../../../LICENSE",
     "shortDescription": "Récupération de données et diagnostic de supports",
-    "windows": {
-      "nsis": {
-        "languages": [
-          "French",
-          "English"
-        ],
-        "displayLanguageSelector": true
+    "linux": {
+      "deb": {
+        "depends": ["pkexec | policykit-1"],
+        "files": {
+          "/usr/lib/monthe-recovery/monthe-reader": "target/release/monthe-reader",
+          "/usr/share/polkit-1/actions/com.monthenetwork.recovery.policy": "../../../installer/linux/com.monthenetwork.recovery.policy",
+          "/usr/share/doc/monthe-recovery/copyright": "../../../LICENSE"
+        }
       }
     }
   }

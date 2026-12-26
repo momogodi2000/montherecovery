@@ -70,7 +70,25 @@ jobs:
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - run: cargo build --manifest-path src-tauri/Cargo.toml --locked
-      - run: npm run tauri build -- --bundles nsis,msi
+      - name: Install Inno Setup if the image lacks it
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - run: python -m pip install pillow
+      - run: python scripts/build_installer.py
+        working-directory: .
+      - name: Install, upgrade and uninstall on a clean runner
+        shell: powershell
+        run: ./fixtures/installer_test.ps1 -Setup (Get-Item dist-release/*-setup.exe).FullName
+        working-directory: .
+      - run: python scripts/checksums.py dist-release
+        working-directory: .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monthe-recovery-windows-x64
+          path: |
+            dist-release/*-setup.exe
+            dist-release/SHA256SUMS
+          if-no-files-found: error
   package-linux:
     runs-on: ubuntu-latest
     defaults:
@@ -86,6 +104,8 @@ jobs:
       - run: npm run tauri build -- --bundles deb,appimage
       - run: sha256sum deb/*.deb appimage/*.AppImage > SHA256SUMS
         working-directory: apps/desktop/src-tauri/target/release/bundle
+      - name: Install, start and remove the Debian package
+        run: bash ../../fixtures/deb_test.sh src-tauri/target/release/bundle/deb/*.deb
       - uses: actions/upload-artifact@v4
         with:
           name: monthe-recovery-linux-x64

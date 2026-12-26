@@ -17,7 +17,7 @@ npm ci
 npm run build
 npm test
 cargo test --manifest-path src-tauri\Cargo.toml --locked
-npm run tauri build -- --bundles nsis,msi
+python ../../scripts/build_installer.py
 ```
 
 Règles : source ouverte en lecture seule ; aucune écriture de support hors de `privileged-helper` ; fonction `device-write` désactivée par défaut et jamais essayée sur un disque réel sans autorisation écrite ; essais destructifs sur images synthétiques neuves ; `unsafe` interdit ; chaque octet lu est hostile (bornes et arithmétique contrôlées) ; aucun succès annoncé sans vérification.

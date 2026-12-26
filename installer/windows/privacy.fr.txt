@@ -1,0 +1,15 @@
+﻿CONFIDENTIALITÉ
+
+Monthe Recovery fonctionne hors ligne, sans compte et sans télémétrie. L'application n'envoie aucune donnée sur le réseau. L'affichage utilise le composant Microsoft Edge WebView2 de Windows, soumis aux règles de confidentialité de Microsoft.
+
+Restent sur cet ordinateur :
+- l'historique des analyses (noms, tailles et empreintes des fichiers trouvés, identité de la source), dans %LOCALAPPDATA%\MontheRecovery ;
+- les réglages et les journaux techniques, au même endroit. Le masquage des chemins est activé par défaut et les journaux sont conservés 30 jours ;
+- les fichiers, images et rapports que vous exportez, à l'endroit que vous choisissez.
+
+L'installateur enregistre dans le registre de cet ordinateur la version de la licence acceptée et la date d'installation. Cette information n'est transmise à personne.
+
+La désinstallation conserve vos données, sauf si vous demandez leur suppression.
+
+Ce texte décrit le comportement du logiciel. Il n'a pas encore été relu par un juriste.
+Contact : yvangodimomo@gmail.com
