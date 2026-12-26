@@ -10,6 +10,7 @@ license = "GPL-3.0-or-later"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+monthe-platform = { path = "../../../crates/platform" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 recovery-core = { path = "../../../crates/recovery-core" }
@@ -25,5 +26,9 @@ fs2 = "0.4.3"
 debug = 0
 [profile.release]
 overflow-checks = true
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "unwind"
 [lints.rust]
 unsafe_code = "forbid"

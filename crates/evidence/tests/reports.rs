@@ -83,3 +83,28 @@ fn version_one_database_is_migrated_in_place() {
     drop(db);
     assert!(Store::open(&path).is_ok());
 }
+
+#[test]
+fn unique_size_has_no_duplicate_digest_and_reader_sees_commits() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sessions.db");
+    let mut writer = Store::open(&path).unwrap();
+    let reader = Store::open(&path).unwrap();
+    let mut disk = source();
+    disk.0[30000] = 0;
+    let id = writer.create(&disk, "test", "deep").unwrap();
+    assert_eq!(reader.jobs().unwrap()[0].state, "created");
+    writer
+        .run(id, &disk, "test", &AtomicU8::new(0), |_, _| {})
+        .unwrap();
+    assert_eq!(reader.jobs().unwrap()[0].state, "done");
+    let rows = reader.page(id, 0, "", "", 10).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].sha256.is_none());
+    assert_eq!(rows[0].copies, 1);
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    let journal: String = conn
+        .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(journal, "wal");
+}

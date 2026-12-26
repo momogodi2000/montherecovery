@@ -100,10 +100,12 @@ WP1. Audit and threat model
 [Audit](../technical/AUDIT.md) and [provisional threat model](../security/THREAT_MODEL.md). The fourteen scenarios require reconciliation with the missing brief §6.
 
 WP2. Optimization (P1–P7)
-[ ] P1, P6, P7, P4, P5 first (safe Rust/TS). Create crates/platform for P2 and P3.
-[ ] Resource modes in recovery-core/src/settings.rs: eco (default), normal, fast: worker priority, sleep between windows, preview limits. Show the mode in settings.
+[x] P1, P6, P7, P4, P5 first (safe Rust/TS). Create crates/platform for P2 and P3.
+[x] Resource modes in recovery-core/src/settings.rs: eco (default), normal, fast: worker priority, sleep between windows, preview limits. Show the mode in settings.
 [ ] Pause UI updates when the window is hidden; throttle progress events to 4 per second.
 Done when: measure.py shows each target of §2 met or explains why, before/after table published, corpus checks unchanged.
+WP2 implementation details are in [PERFORMANCE.md](../technical/PERFORMANCE.md). Windows uses native Storage WMI queries to preserve the reference identity and hazard flags. Scan progress has a final completion notification. Recheck rate limits and hidden-window behavior before closing the last item.
+
 WP3. IPC and elevated read assistant
 [ ] crates/ipc: length-prefixed JSON, {v, seq, cmd, params}, maximum frame size (requests 4 KiB, data replies 1 MiB + header), monotonically increasing seq (replay), timeouts, deny_unknown_fields, typed errors.
 [ ] Transport in crates/platform: Windows named pipe with random name, DACL limited to the launching user, client process id and image path verified; Linux Unix socket mode 0600 with SO_PEERCRED. Elevation by runas / pkexec. Exit when the parent disconnects or after idle timeout.

@@ -10,7 +10,6 @@ workspace = true
 [dependencies]
 block-io = { path = "../block-io" }
 
-aho-corasick = "1"
 flate2 = "1"
 memchr = "2"
 crc32fast = "1"

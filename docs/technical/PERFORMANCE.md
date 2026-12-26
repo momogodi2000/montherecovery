@@ -50,3 +50,11 @@ remain outside this measurement. No Eco setting existed in this build.
 The separate bench.py run measured 327 MiB/s on the cached 1 GiB case,
 5.44 s for 262,144 candidates, 0.76 s for isolated PDF headers and 0.12 s
 for isolated JPEG headers. Peak working set rounded to 7 MiB in each case.
+
+## WP2 implementation notes
+
+* Windows inventory queries MSFT_Disk and MSFT_Partition through the local WMI API. The project plan proposed IOCTL enumeration. The Storage provider preserves the reference boot, system, sector and mount fields without elevating the UI or starting a shell. The comparison test matched the one local disk. Linux reads sysfs, mountinfo and swaps, and treats stacked storage conservatively. USB hotplug and virtual topologies remain unproven.
+* The desktop holds separate SQLite read and write connections. WAL with synchronous NORMAL allows concurrent reading. The last transactions can be lost after a power failure. Keep the database, WAL and shared-memory files together. Secure deletion cannot guarantee physical removal of historical sidecars.
+* Quick scans use a per-scan four-page cache, each page up to 1 MiB. If a speculative read fails the exact requested range is retried. Deep scans retain sequential access and merge signature matches with one cursor per pattern. Only candidates with matching sizes up to 16 MiB enter the cancellable digest pass. Export verification remains independent.
+* Eco is the desktop default. One dedicated scan thread requests lower priority and sleeps for 1.5 ms per deep scan window. Failure to lower priority is journaled. Normal and Fast keep ordinary priority and no artificial delay. Image preview thresholds are 512 KiB, 2 MiB and 4 MiB respectively. Fast allows larger previews, with no guarantee of higher throughput. The CLI benchmark runs without desktop throttling.
+* Session changes and returning to the visible window refresh history. While hidden, the UI skips progress rendering. Background workers continue. Export, migration and imaging events use a 250 ms minimum interval. Scans retain a final completion notification.

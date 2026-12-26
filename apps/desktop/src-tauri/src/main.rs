@@ -37,7 +37,8 @@ pub(crate) struct Migrating {
     plan: storage_manager::Plan,
 }
 pub(crate) struct Desktop {
-    db: PathBuf,
+    reads: Mutex<Store>,
+    writes: Arc<Mutex<Store>>,
     config: PathBuf,
     journal: Journal,
     /// Cancels the running export, image or migration copy (PERF-04).
@@ -210,7 +211,8 @@ impl Desktop {
         if source.fingerprint != evidence::fingerprint(&*src, &key)? {
             return Err("IDENTITY_CHANGED");
         }
-        let mut db = Store::open(&self.db)?;
+        let policy = self.settings()?.resource_mode;
+        let mut db = self.writes.try_lock().map_err(|_| "BUSY")?;
         let mut controls = self.controls.lock().map_err(|_| "BUSY")?;
         if !controls.is_empty() {
             return Err("BUSY");
@@ -230,19 +232,28 @@ impl Desktop {
         let flag = Arc::new(AtomicU8::new(0));
         controls.insert(id, flag.clone());
         drop(controls);
+        drop(db);
+        let writes = self.writes.clone();
+        let _ = app.emit("sessions-changed", id);
         self.log("SCAN_START", Some(&source.input));
-        tauri::async_runtime::spawn_blocking(move || {
+        std::thread::spawn(move || {
+            if policy == recovery_core::settings::ResourceMode::Eco
+                && !monthe_platform::lower_worker_priority()
+            {
+                app.state::<Desktop>().log("PRIORITY_UNAVAILABLE", None);
+            }
             let events = app.clone();
-            let _ = db.run(id, &*src, &key, &flag, |done, total| {
+            let _ = writes.lock().map_err(|_| "BUSY").and_then(|db| db.run_with_mode(id, &*src, &key, &flag,policy, |done, total| {
                 let _ = events.emit(
                     "progress",
                     json!({"v":1,"event":"progress","job_id":id,"bytes_done":done,"bytes_total":total}),
                 );
-            });
+            }));
             let desktop = app.state::<Desktop>();
             if let Ok(mut map) = desktop.controls.lock() {
                 map.remove(&id);
             };
+            let _ = app.emit("sessions-changed", id);
         });
         Ok(json!(id))
     }
@@ -272,9 +283,9 @@ impl Desktop {
                 )
             }
             Command::Probe { disk } => self.select(format!("disk:{disk}"), format!("Disk {disk}")),
-            Command::History => Ok(json!(Store::open(&self.db)?.jobs()?)),
+            Command::History => Ok(json!(self.reads.lock().map_err(|_| "BUSY")?.jobs()?)),
             Command::Delete { job_id } => {
-                Store::open(&self.db)?.delete(job_id)?;
+                self.writes.try_lock().map_err(|_| "BUSY")?.delete(job_id)?;
                 Ok(Value::Null)
             }
             Command::StartScan { source_id, mode } => self.start(app, source_id, &mode, None),
@@ -289,9 +300,11 @@ impl Desktop {
                 search,
                 after,
                 limit,
-            } => Ok(json!(
-                Store::open(&self.db)?.page(job_id, after, &status, &search, limit)?
-            )),
+            } => Ok(json!(self
+                .reads
+                .lock()
+                .map_err(|_| "BUSY")?
+                .page(job_id, after, &status, &search, limit)?)),
             Command::ExportSelection {
                 source_id,
                 job_id,
@@ -309,9 +322,14 @@ impl Desktop {
             } => {
                 let source = self.selected(source_id)?;
                 let (src, key) = reader(&source.input)?;
-                let db = Store::open(&self.db)?;
+                let db = self.reads.lock().map_err(|_| "BUSY")?;
                 db.checked(job_id, &*src, &key)?;
-                Ok(json!(db.preview(job_id, id, &*src)?))
+                Ok(json!(db.preview_with_mode(
+                    job_id,
+                    id,
+                    &*src,
+                    self.settings()?.resource_mode
+                )?))
             }
             Command::Report {
                 job_id,
@@ -319,7 +337,11 @@ impl Desktop {
                 operator,
             } => self.report(&app, job_id, &format, &operator),
             Command::ExportHistory => self.export_history(&app),
-            Command::DeleteAll => Ok(json!(Store::open(&self.db)?.delete_all()?)),
+            Command::DeleteAll => Ok(json!(self
+                .writes
+                .try_lock()
+                .map_err(|_| "BUSY")?
+                .delete_all()?)),
             Command::GetSettings => Ok(json!(self.settings()?)),
             Command::SaveSettings { mut settings } => {
                 // Real erasure cannot be enabled from the interface (ADR 08).
@@ -360,29 +382,8 @@ async fn request(app: AppHandle, message: Request) -> std::result::Result<Value,
     })
 }
 
-#[cfg(windows)]
-fn standard_account() -> bool {
-    let Some(root) = std::env::var_os("SystemRoot") else {
-        return false;
-    };
-    std::process::Command::new(PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
- .args(["-NoProfile","-NonInteractive","-Command","$ErrorActionPreference='Stop'; $p=[Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent(); if($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){exit 1}; exit 0"]).output().is_ok_and(|r|r.status.success())
-}
-#[cfg(target_os = "linux")]
-fn standard_account() -> bool {
-    std::process::Command::new("/usr/bin/id")
-        .arg("-u")
-        .output()
-        .is_ok_and(|v| {
-            v.status.success()
-                && String::from_utf8_lossy(&v.stdout)
-                    .trim()
-                    .parse::<u32>()
-                    .is_ok_and(|uid| uid != 0)
-        })
-}
 fn main() {
-    if !standard_account() {
+    if !monthe_platform::standard_account() {
         eprintln!("Use a standard account / Utilisez un compte standard.");
         std::process::exit(1)
     }
@@ -428,11 +429,11 @@ fn main() {
             )?;
             let _ = journal.record("START", None);
             let db = dir.join("sessions.db");
-            Store::open(&db)
-                .and_then(|s| s.interrupt())
-                .map_err(std::io::Error::other)?;
+            let writes = Store::open(&db).map_err(std::io::Error::other)?;
+            writes.interrupt().map_err(std::io::Error::other)?;
             app.manage(Desktop {
-                db,
+                reads: Mutex::new(Store::open(&db).map_err(std::io::Error::other)?),
+                writes: Arc::new(Mutex::new(writes)),
                 config,
                 journal,
                 cancel: AtomicBool::new(false),

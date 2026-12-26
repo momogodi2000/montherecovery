@@ -2,10 +2,35 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::Path};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ResourceMode {
+    #[default]
+    Eco,
+    Normal,
+    Fast,
+}
+impl ResourceMode {
+    pub fn delay(self) -> std::time::Duration {
+        std::time::Duration::from_micros(match self {
+            Self::Eco => 1500,
+            Self::Normal | Self::Fast => 0,
+        })
+    }
+    pub fn preview_bytes(self) -> u64 {
+        match self {
+            Self::Eco => 512 << 10,
+            Self::Normal => 2 << 20,
+            Self::Fast => 4 << 20,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub version: u32,
+    pub resource_mode: ResourceMode,
     pub langue: String,
     pub memoire_max_mio: u32,
     pub masquer_chemins: bool,
@@ -17,6 +42,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             version: 1,
+            resource_mode: ResourceMode::Eco,
             langue: "fr".into(),
             memoire_max_mio: 512,
             masquer_chemins: true,

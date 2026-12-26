@@ -1,4 +1,5 @@
 //! Accès en lecture seule et borné à une source (image disque).
+pub mod cache;
 pub mod inventory;
 use sha2::{Digest, Sha256};
 use std::fs::File;

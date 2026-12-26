@@ -1,38 +1,20 @@
 //! REC-01. Only OS inventory can supply a device path. No caller-provided shell text.
 use crate::{geometry, BlockError, BlockSource};
-use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use std::process::Command;
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
-    process::Command,
     sync::Mutex,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Disk {
-    pub id: String,
-    pub model: String,
-    pub serial: Option<String>,
-    pub bus: String,
-    pub bytes: u64,
-    pub sector: u32,
-    pub physical_sector: u32,
-    pub volumes: Vec<PartitionInfo>,
-    /// Holds the running system or its boot files.
-    #[serde(default)]
-    pub system: bool,
-    #[serde(default)]
-    pub read_only: bool,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PartitionInfo {
-    pub id: String,
-    pub bytes: u64,
-    pub mounts: Vec<String>,
-}
+pub use monthe_platform::{Disk, PartitionInfo};
 
-#[cfg(windows)]
 pub fn list() -> Result<Vec<Disk>, BlockError> {
+    monthe_platform::inventory().map_err(BlockError::Io)
+}
+#[cfg(all(test, windows))]
+fn oracle() -> Result<Vec<Disk>, BlockError> {
     // Fixed Storage module queries, no elevation and no user-controlled arguments.
     let exe = std::path::PathBuf::from(
         std::env::var_os("SystemRoot").ok_or(BlockError::Invalid("SystemRoot"))?,
@@ -56,8 +38,8 @@ pub fn list() -> Result<Vec<Disk>, BlockError> {
     serde_json::from_slice(&output.stdout).map_err(|_| BlockError::Invalid("inventory data"))
 }
 
-#[cfg(target_os = "linux")]
-pub fn list() -> Result<Vec<Disk>, BlockError> {
+#[cfg(all(test, target_os = "linux"))]
+fn oracle() -> Result<Vec<Disk>, BlockError> {
     let output = Command::new("/usr/bin/lsblk")
         .args([
             "--bytes",
@@ -194,5 +176,39 @@ impl BlockSource for DeviceSource {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "compare live read-only disk metadata with the Storage cmdlets"]
+fn compare_inventory() {
+    let mut reference = oracle().unwrap();
+    let mut actual = list().unwrap();
+    for drives in [&mut reference, &mut actual] {
+        drives.sort_by(|a, b| a.id.cmp(&b.id));
+        for d in drives {
+            d.volumes.sort_by(|a, b| a.id.cmp(&b.id));
+            for p in &mut d.volumes {
+                p.mounts.sort();
+            }
+        }
+    }
+    assert!(reference == actual, "inventory mismatch");
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+#[ignore = "requires /sys, /proc and lsblk in the same namespace"]
+fn compare_linux_inventory() {
+    let baseline = oracle().unwrap();
+    for d in list().unwrap() {
+        let prior = baseline.iter().find(|p| p.id == d.id).unwrap();
+        assert_eq!(
+            (d.bytes, d.sector, d.physical_sector),
+            (prior.bytes, prior.sector, prior.physical_sector)
+        );
+        assert!(!prior.system || d.system);
+        assert!(!prior.read_only || d.read_only);
     }
 }

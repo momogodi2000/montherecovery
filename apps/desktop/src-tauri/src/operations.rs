@@ -1,7 +1,7 @@
 //! Long read-side operations: diagnosis, export, imaging, reports, migration and erase planning.
 //! Folders are only ever chosen through native dialogs, never received from the interface.
 use crate::{Desktop, Migrating, Result};
-use evidence::{report::Format, Store};
+use evidence::report::Format;
 use recovery_core::{
     block::{files::invalid, inventory},
     destination::RecoverySource,
@@ -38,7 +38,11 @@ fn save(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<Value> {
     Ok(json!(true))
 }
 
-fn progress(app: &AppHandle, done: u64, total: u64) {
+fn progress(app: &AppHandle, last: &mut Option<std::time::Instant>, done: u64, total: u64) {
+    if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(250)) {
+        return;
+    }
+    *last = Some(std::time::Instant::now());
     let _ = app.emit(
         "progress",
         json!({"v":1,"event":"progress","bytes_done":done,"bytes_total":total}),
@@ -70,7 +74,7 @@ impl Desktop {
             return Ok(Value::Null);
         };
         let (source, input) = self.input(source_id)?;
-        let db = Store::open(&self.db)?;
+        let db = self.writes.try_lock().map_err(|_| "BUSY")?;
         let job = db.checked(job_id, input.reader(), &source.key)?;
         if job.state != "done" || job.fingerprint != source.fingerprint {
             return Err("JOB_STATE");
@@ -87,10 +91,11 @@ impl Desktop {
             .reserve(&folder, total)
             .map_err(|e| errors::code(&e))?;
         self.cancel.store(false, Ordering::Relaxed);
+        let mut last = None;
         let mut report = vec![];
         let (count, mut done) = (files.len(), 0u64);
         for file in files {
-            progress(app, done, total);
+            progress(app, &mut last, done, total);
             match export::recover_with(&input, &file, &folder, &|| self.cancelled()) {
                 Ok(r) => {
                     db.record_export(job_id, &r.name, r.bytes, Ok(&r.sha256))?;
@@ -119,9 +124,10 @@ impl Desktop {
             return Err("IDENTITY_CHANGED");
         }
         self.cancel.store(false, Ordering::Relaxed);
+        let mut last = None;
         let total = input.reader().len();
         let report = image::create_with(&input, &dir, resume, &mut |offset| {
-            progress(app, offset, total);
+            progress(app, &mut last, offset, total);
             if self.cancelled() {
                 return Err(invalid("CANCELLED"));
             }
@@ -141,7 +147,11 @@ impl Desktop {
     ) -> Result<Value> {
         let format = Format::parse(format)?;
         let mask = self.settings()?.masquer_chemins;
-        let bytes = Store::open(&self.db)?.report(job_id, format, operator, mask)?;
+        let bytes = self
+            .reads
+            .lock()
+            .map_err(|_| "BUSY")?
+            .report(job_id, format, operator, mask)?;
         save(
             app,
             &format!("monthe-session-{job_id}.{}", format.extension()),
@@ -150,7 +160,7 @@ impl Desktop {
     }
 
     pub fn export_history(&self, app: &AppHandle) -> Result<Value> {
-        let jobs = Store::open(&self.db)?.jobs()?;
+        let jobs = self.reads.lock().map_err(|_| "BUSY")?.jobs()?;
         let bytes = serde_json::to_vec_pretty(&jobs).map_err(|_| "IO_ERROR")?;
         save(app, "monthe-history.json", &bytes)
     }
@@ -206,8 +216,9 @@ impl Desktop {
             }
         };
         self.cancel.store(false, Ordering::Relaxed);
+        let mut last = None;
         let mut check = |_: Stage, done: usize| {
-            progress(app, done as u64, active.plan.files.len() as u64);
+            progress(app, &mut last, done as u64, active.plan.files.len() as u64);
             if self.cancelled() {
                 return Err(invalid("CANCELLED"));
             }

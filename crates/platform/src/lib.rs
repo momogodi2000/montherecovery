@@ -1,0 +1,89 @@
+//! Native process checks and priority changes for disposable worker threads.
+#[cfg(windows)]
+pub fn standard_account() -> bool {
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY},
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+    let mut token = std::ptr::null_mut();
+    let mut elevation = TOKEN_ELEVATION::default();
+    let mut len = 0;
+    let size = std::mem::size_of_val(&elevation) as u32;
+    // SAFETY: query the current process only. Both output objects are sized and live
+    // through the call. Close the owned handle exactly once on every successful open.
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return false;
+        }
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            (&raw mut elevation).cast(),
+            size,
+            &mut len,
+        );
+        CloseHandle(token);
+        ok != 0 && len == size && elevation.TokenIsElevated == 0
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub fn standard_account() -> bool {
+    // SAFETY: geteuid has no pointer or lifetime requirements.
+    unsafe { libc::geteuid() != 0 }
+}
+
+/// Only call from a dedicated thread. The priority lasts until that thread exits.
+#[cfg(windows)]
+pub fn lower_worker_priority() -> bool {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+    };
+    // SAFETY: the thread pseudo-handle is used immediately by its own thread.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) != 0 }
+}
+#[cfg(target_os = "linux")]
+pub fn lower_worker_priority() -> bool {
+    // SAFETY: on Linux id zero selects this thread and no pointers are passed.
+    unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, 10) == 0 }
+}
+
+#[test]
+fn dedicated_worker_can_lower_priority() {
+    assert!(std::thread::spawn(lower_worker_priority).join().unwrap());
+}
+
+use serde::{Deserialize, Serialize};
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Disk {
+    pub id: String,
+    pub model: String,
+    pub serial: Option<String>,
+    pub bus: String,
+    pub bytes: u64,
+    pub sector: u32,
+    pub physical_sector: u32,
+    pub volumes: Vec<PartitionInfo>,
+    /// Holds the running system or its boot files.
+    #[serde(default)]
+    pub system: bool,
+    #[serde(default)]
+    pub read_only: bool,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartitionInfo {
+    pub id: String,
+    pub bytes: u64,
+    pub mounts: Vec<String>,
+}
+
+#[cfg(windows)]
+mod windows_inventory;
+#[cfg(windows)]
+pub use windows_inventory::inventory;
+
+#[cfg(target_os = "linux")]
+mod linux_inventory;
+#[cfg(target_os = "linux")]
+pub use linux_inventory::inventory;

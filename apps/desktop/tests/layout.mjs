@@ -9,13 +9,21 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
   await page.addInitScript(() => {
+    window.historyCalls = 0;
+    const callbacks = [];
     window.__TAURI_INTERNALS__ = {
-      transformCallback: () => 1,
+      transformCallback: (fn) => callbacks.push(fn),
       unregisterCallback: () => {},
       invoke: async (name, args) => {
-        if (name.startsWith("plugin:event")) return 1;
+        if (name.startsWith("plugin:event")) {
+          if (args.event === "sessions-changed")
+            window.sessionChange = callbacks[args.handler - 1];
+          return 1;
+        }
         const { id, cmd } = args.message;
+        if (cmd === "history") window.historyCalls++;
         if (cmd === "history") return { v: 1, id, ok: true, data: [] };
         if (cmd === "pick_image")
           return {
@@ -81,6 +89,11 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.locator("h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => window.historyCalls === 1);
+  await page.waitForTimeout(1700);
+  assert.equal(await page.evaluate(() => window.historyCalls), 1);
+  await page.evaluate(() => window.sessionChange({ payload: 42 }));
+  await page.waitForFunction(() => window.historyCalls === 2);
   for (const width of [1180, 820, 580, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     assert.equal(

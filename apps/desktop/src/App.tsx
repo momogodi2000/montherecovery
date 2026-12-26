@@ -139,7 +139,12 @@ function App() {
     ),
   };
   const bytes = (n: number) => formatBytes(n, en);
-  const refresh = () => rpc<Job[]>("history").then(setJobs);
+  const historyRequest = useRef(0);
+  const refresh = async () => {
+    const request = ++historyRequest.current;
+    const data = await rpc<Job[]>("history");
+    if (request === historyRequest.current && !document.hidden) setJobs(data);
+  };
   const handle = (e: unknown) =>
     fail(e instanceof ApiError ? e : new ApiError(String(e)));
   async function task(fn: () => Promise<void>) {
@@ -160,21 +165,37 @@ function App() {
     localStorage.setItem("lang", en ? "en" : "fr");
   }, [en]);
   useEffect(() => {
-    refresh().catch(handle);
-    const timer = setInterval(() => {
-      refresh().catch(handle);
-    }, 1500);
-    return () => clearInterval(timer);
-  }, []);
-  useEffect(() => {
-    let stop: (() => void) | undefined;
     let gone = false;
-    listen<Progress>("progress", (e) => move(e.payload))
-      .then((off) => (gone ? off() : (stop = off)))
-      .catch(() => {});
+    const reload = () => {
+      if (!gone && !document.hidden) refresh().catch(handle);
+    };
+    document.addEventListener("visibilitychange", reload);
+    const listeners = [
+      listen("sessions-changed", reload).then((off) => {
+        reload();
+        return off;
+      }),
+      listen<Progress>("progress", ({ payload }) => {
+        if (gone || document.hidden) return;
+        if (payload.job_id !== undefined) {
+          setJobs((rows) =>
+            rows.map((j) =>
+              j.id === payload.job_id &&
+              (j.state === "running" || j.state === "created")
+                ? { ...j, state: "running", offset: payload.bytes_done }
+                : j,
+            ),
+          );
+        } else move(payload);
+      }),
+    ];
+    listeners.forEach((registration) => registration.catch(handle));
     return () => {
       gone = true;
-      stop?.();
+      document.removeEventListener("visibilitychange", reload);
+      listeners.forEach((registration) =>
+        registration.then((off) => off()).catch(() => {}),
+      );
     };
   }, []);
   useEffect(() => {
@@ -559,6 +580,33 @@ function App() {
               {settings && (
                 <section className="sheet">
                   <h2>{t("Réglages", "Settings")}</h2>
+                  <label>
+                    {t(
+                      "Ressources utilisées pour les analyses",
+                      "Scan resource use",
+                    )}
+                    <select
+                      value={settings.resource_mode ?? "eco"}
+                      onChange={(e) =>
+                        configure({
+                          ...settings,
+                          resource_mode: e.target
+                            .value as Settings["resource_mode"],
+                        })
+                      }
+                    >
+                      <option value="eco">
+                        {t("Éco · priorité réduite", "Eco · lower priority")}
+                      </option>
+                      <option value="normal">Normal</option>
+                      <option value="fast">
+                        {t(
+                          "Rapide · aperçus plus grands",
+                          "Fast · larger previews",
+                        )}
+                      </option>
+                    </select>
+                  </label>
                   <label>
                     <input
                       type="checkbox"

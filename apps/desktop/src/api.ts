@@ -29,6 +29,7 @@ export type Preview = {
   truncated: boolean;
 };
 export type Settings = {
+  resource_mode: "eco" | "normal" | "fast";
   version: number;
   langue: string;
   memoire_max_mio: number;

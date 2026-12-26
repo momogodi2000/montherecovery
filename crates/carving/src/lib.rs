@@ -136,7 +136,7 @@ pub fn scan_from(
     if window <= overlap || window > 16 * 1024 * 1024 {
         return Err(BlockError::Invalid("scan window"));
     }
-    let patterns = aho_corasick::AhoCorasick::new([
+    let patterns = [
         PNG,
         JPG,
         b"%PDF-",
@@ -144,8 +144,8 @@ pub fn scan_from(
         b"GIF87a",
         b"GIF89a",
         b"ftyp",
-    ])
-    .map_err(|_| BlockError::Invalid("patterns"))?;
+    ]
+    .map(memchr::memmem::Finder::new);
     let mut pos = start;
     let mut buf = vec![0; window];
     let mut markers = document::Markers::default();
@@ -157,12 +157,23 @@ pub fn scan_from(
         } else {
             n - overlap
         };
-        for hit in patterns.find_overlapping_iter(&buf[..n]) {
-            if hit.start() >= step {
+        // Merge one match per signature. SIMD search handles sparse windows and
+        // advancing by a single byte retains overlapping JPEG markers.
+        let data = &buf[..n];
+        let mut hits = patterns.each_ref().map(|pattern| pattern.find(data));
+        while let Some((kind, at)) = hits
+            .iter()
+            .enumerate()
+            .filter_map(|(kind, hit)| hit.map(|at| (kind, at)))
+            .min_by_key(|&(kind, at)| at + patterns[kind].needle().len())
+        {
+            let next = at + 1;
+            hits[kind] = patterns[kind].find(&data[next..]).map(|delta| next + delta);
+            if at >= step {
                 continue;
             }
-            let offset = pos + hit.start() as u64;
-            let (ext, (len, confidence)) = match hit.pattern().as_usize() {
+            let offset = pos + at as u64;
+            let (ext, (len, confidence)) = match kind {
                 0 => ("png", png(src, offset)?),
                 1 => ("jpg", jpeg(src, offset)?),
                 2 => ("pdf", document::pdf(src, offset, &mut markers)?),

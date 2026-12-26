@@ -1,5 +1,6 @@
 //! Versioned local sessions. Only metadata is persisted.
 pub mod report;
+use recovery_core::settings::ResourceMode;
 use recovery_core::{
     block::{
         files::{invalid, Entry, Extent},
@@ -42,7 +43,7 @@ pub struct Job {
     #[serde(skip_serializing)]
     pub fingerprint: String,
 }
-/// Contents up to this size are hashed during the scan so that duplicates can be grouped.
+/// Only same-size candidates within this limit are hashed after enumeration.
 const HASH_LIMIT: u64 = 16 << 20;
 const PREVIEW_TEXT: u64 = 64 << 10;
 const PREVIEW_IMAGE: u64 = 4 << 20;
@@ -191,7 +192,7 @@ impl Store {
         let mut conn = Connection::open(path).map_err(db)?;
         conn.busy_timeout(Duration::from_secs(4)).map_err(db)?;
         conn.execute_batch(
-            "PRAGMA foreign_keys=ON;PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF;",
+            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF;",
         )
         .map_err(db)?;
         let tx = conn
@@ -212,6 +213,8 @@ impl Store {
             2 => (),
             _ => return Err("SCHEMA_VERSION"),
         }
+        tx.execute_batch("CREATE INDEX IF NOT EXISTS idx_job_size ON candidates(job_id,size)")
+            .map_err(db)?;
         tx.commit().map_err(db)?;
         Ok(Self(conn))
     }
@@ -342,10 +345,19 @@ impl Store {
     }
     /// Read a bounded sample from the still-identical source.
     pub fn preview(&self, job: i64, id: i64, src: &dyn BlockSource) -> Result<Preview> {
+        self.preview_with_mode(job, id, src, ResourceMode::Fast)
+    }
+    pub fn preview_with_mode(
+        &self,
+        job: i64,
+        id: i64,
+        src: &dyn BlockSource,
+        mode: ResourceMode,
+    ) -> Result<Preview> {
         let entry = self.selected(job, id)?;
         let view = entry.view(src).map_err(scan_error)?;
         let total = view.len();
-        let limit = if total <= PREVIEW_IMAGE {
+        let limit = if total <= PREVIEW_IMAGE.min(mode.preview_bytes()) {
             total
         } else {
             PREVIEW_TEXT
@@ -398,18 +410,18 @@ impl Store {
         }
         Ok(removed)
     }
-    fn persist(&self, id: i64, offset: u64, items: &[(i64, Entry, Option<String>)]) -> Result<()> {
+    fn persist(&self, id: i64, offset: u64, items: &[(i64, Entry)]) -> Result<()> {
         let tx = self.0.unchecked_transaction().map_err(db)?;
         {
-            let mut insert=tx.prepare("INSERT INTO candidates(job_id,offset,ext,name,size,modified,deleted,extents,status,reason,digest) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id,offset,ext) DO NOTHING").map_err(db)?;
-            for (n, e, digest) in items {
+            let mut insert=tx.prepare("INSERT INTO candidates(job_id,offset,ext,name,size,modified,deleted,extents,status,reason) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id,offset,ext) DO NOTHING").map_err(db)?;
+            for (n, e) in items {
                 let at = e.extents.first().map_or(-*n, |v| v.offset as i64);
                 let ext = e.path.rsplit_once('.').map_or("", |v| v.1);
                 let ranges = serde_json::to_string(&e.extents).map_err(|_| DB)?;
                 insert
                     .execute(params![
                         id, at, ext, e.path, e.size, e.modified, e.deleted, ranges, e.status,
-                        e.reason, digest
+                        e.reason
                     ])
                     .map_err(db)?;
             }
@@ -432,12 +444,68 @@ impl Store {
         .map_err(db)?;
         tx.commit().map_err(db)
     }
+    // Page by row id to bound memory, even if all candidates have the same size.
+    fn duplicates(
+        &self,
+        job: i64,
+        src: &dyn BlockSource,
+        signal: impl Fn() -> std::result::Result<(), BlockError>,
+    ) -> Result<()> {
+        let mut after = 0i64;
+        let mut query = self
+            .0
+            .prepare(
+                "SELECT c.id FROM candidates c WHERE c.job_id=?1 AND c.id>?2 AND c.digest IS NULL
+            AND c.size BETWEEN 1 AND ?3 AND EXISTS(
+              SELECT 1 FROM candidates d WHERE d.job_id=c.job_id AND d.size=c.size AND d.id<>c.id)
+            ORDER BY c.id LIMIT 64",
+            )
+            .map_err(db)?;
+        loop {
+            signal().map_err(scan_error)?;
+            let ids = query
+                .query_map(params![job, after, HASH_LIMIT], |r| r.get::<_, i64>(0))
+                .map_err(db)?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(db)?;
+            if ids.is_empty() {
+                return Ok(());
+            }
+            let tx = self.0.unchecked_transaction().map_err(db)?;
+            for id in ids {
+                signal().map_err(scan_error)?;
+                after = id;
+                let entry = self.selected(job, id)?;
+                if let Ok(digest) = entry.view(src).and_then(|v| sha256(&v)) {
+                    tx.execute(
+                        "UPDATE candidates SET digest=? WHERE id=? AND job_id=?",
+                        params![digest, id, job],
+                    )
+                    .map_err(db)?;
+                }
+                signal().map_err(scan_error)?;
+            }
+            tx.commit().map_err(db)?;
+        }
+    }
+
     pub fn run(
         &self,
         id: i64,
         src: &dyn BlockSource,
         key: &str,
         control: &std::sync::atomic::AtomicU8,
+        progress: impl FnMut(u64, u64),
+    ) -> Result<()> {
+        self.run_with_mode(id, src, key, control, ResourceMode::Normal, progress)
+    }
+    pub fn run_with_mode(
+        &self,
+        id: i64,
+        src: &dyn BlockSource,
+        key: &str,
+        control: &std::sync::atomic::AtomicU8,
+        mode: ResourceMode,
         mut progress: impl FnMut(u64, u64),
     ) -> Result<()> {
         let job = self.checked(id, src, key)?;
@@ -451,28 +519,17 @@ impl Store {
             2 => Err(invalid("CANCELLED")),
             _ => Ok(()),
         };
+        let cache = recovery_core::block::cache::CachedSource::new(src);
         let src = &Controlled {
-            inner: src,
+            inner: if job.mode == "quick" { &cache } else { src },
             signal: &signal,
         };
         let add = |entry: Entry| {
             signal()?;
             let n = count.get() + 1;
             count.set(n);
-            // Unreadable or incomplete ranges simply stay without a digest.
-            let digest = if entry.size > 0 && entry.size <= HASH_LIMIT {
-                match entry.view(src).and_then(|v| sha256(&v)) {
-                    Ok(d) => Some(d),
-                    Err(BlockError::Invalid(s @ ("PAUSED" | "CANCELLED"))) => {
-                        return Err(invalid(s))
-                    }
-                    Err(_) => None,
-                }
-            } else {
-                None
-            };
             let mut rows = batch.borrow_mut();
-            rows.push((n, entry, digest));
+            rows.push((n, entry));
             if rows.len() >= 128 {
                 self.persist(id, cursor.get(), &rows).map_err(invalid)?;
                 rows.clear()
@@ -501,6 +558,9 @@ impl Store {
                 },
                 |offset| {
                     cursor.set(offset);
+                    if !mode.delay().is_zero() {
+                        std::thread::sleep(mode.delay());
+                    }
                     if last.elapsed() >= Duration::from_millis(250) {
                         let mut rows = batch.borrow_mut();
                         self.persist(id, offset, &rows).map_err(invalid)?;
@@ -542,6 +602,19 @@ impl Store {
             self.state(id, "failed", code)?;
             return Err(code);
         }
+        let state = if state == "done" {
+            match self.duplicates(id, src, signal) {
+                Ok(()) => "done",
+                Err("PAUSED") => "paused",
+                Err("CANCELLED") => "cancelled",
+                Err(code) => {
+                    self.state(id, "failed", code)?;
+                    return Err(code);
+                }
+            }
+        } else {
+            state
+        };
         self.state(id, state, state)?;
         if state == "done" {
             progress(src.len(), src.len())
