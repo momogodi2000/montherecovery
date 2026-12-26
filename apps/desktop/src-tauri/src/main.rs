@@ -253,7 +253,9 @@ impl Desktop {
     fn select(&self, input: String, name: String) -> Result<Value> {
         let (src, key) = self.reader(&input)?;
         let fingerprint = evidence::fingerprint(&*src, &key)?;
-        let diagnosis = diagnose(&*src).map_err(|e| errors::code(&e))?;
+        // Diagnosis issues many small reads, costly over the read assistant.
+        let diagnosis =
+            diagnose(&block_io::cache::CachedSource::new(&*src)).map_err(|e| errors::code(&e))?;
         let format = diagnosis
             .volumes
             .first()

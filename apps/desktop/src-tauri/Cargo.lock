@@ -1934,6 +1934,7 @@ dependencies = [
 name = "monthe-recovery"
 version = "0.2.0"
 dependencies = [
+ "block-io",
  "evidence",
  "fs2",
  "monthe-platform",

@@ -110,7 +110,7 @@ WP3. IPC and elevated read assistant
 [x] crates/ipc: length-prefixed JSON, {v, seq, cmd, params}, maximum frame size (requests 4 KiB, data replies 1 MiB + header), monotonically increasing seq (replay), timeouts, deny_unknown_fields, typed errors.
 [x] Transport in crates/platform: Windows named pipe with random name, DACL limited to the launching user, client process id and image path verified; Linux Unix socket mode 0600 with SO_PEERCRED. Elevation by runas / pkexec. Exit when the parent disconnects or after idle timeout.
 [x] New binary monthe-reader: only inventory, open{id, expected identity}, read{offset, len ≤ 1 MiB}, close. No paths, no commands, no writes. Reuse DeviceSource.
-[ ] Client implements BlockSource, wrapped by CachedSource, so diagnosis, scan, export and imaging are unchanged. UI: "Unlock physical drives" button that explains the UAC prompt.
+[x] Client implements BlockSource, wrapped by CachedSource, so diagnosis, scan, export and imaging are unchanged. UI: "Unlock physical drives" button that explains the UAC prompt.
 Tests: malformed, oversized, replayed, unknown command, wrong peer, timeout, out-of-bounds read, identity change. Virtual disk read test in CI (Windows VHD with admin, Linux loop device).
 [Reader design and test boundaries](../security/READER.md). Elevation on installed binaries awaits WP7. The quick scan uses the per-operation cache. Other operations read directly through the authenticated source.
 
@@ -119,6 +119,7 @@ WP4. Write assistant channel and logical formatting (EFF-01)
 [ ] format{target, filesystem, label}: allow-list FAT32, exFAT, NTFS (Windows), ext4 (Linux); OS formatter called by absolute path with fixed argument list, no shell; label validated; refuse system, mounted-in-use, read-only, ambiguous identity; typed phrase FORMATER <label>; identity re-read just before; journal entry; progress as reported by the tool (indeterminate if none).
 [x] UI screen: identity, capacity, current filesystem, data-loss warning, "formatting is not secure erasure". Feature device-format, off in releases; the screen says why.
 [ ] Virtual-disk tests in CI for format and device.rs erase. docs/security/HARDWARE_VALIDATION.md: supported devices, procedure, interruption and unplug cases, sign-off by an independent reviewer.
+WP4 not done: the two open boxes above (reason in COMPLETION_REPORT.md).
 WP4 evidence: [validation protocol](../security/HARDWARE_VALIDATION.md). The UI and session simulate formatting. Linux laboratory formatters accept only newly created scratch images. Windows formatting, a full virtual-device erase through the locking backend, independent approval and real media validation remain outstanding.
 
 WP5. Isolated preview
@@ -146,10 +147,11 @@ WP6 progress: the viewer ships the user guide, SECURITY.md and the GPL text; the
 WP6 update: results screen split into Results.tsx with type filter, sorting, select all, space needed and optional folder structure; deep-scan type selection; WAV/AVI, SQLite, 7z and RAR 5 signatures; SHA256SUMS and export verification; drive health from the OS (unavailable on Linux); keep awake (Windows only); completion attention; support bundle; dark theme; Alt+1-6 shortcuts. Not done: free-space-only scan (P8, needs allocation maps), folder tree view, one file per screen for the remaining screens.
 
 WP7. Installers
-[ ] Windows installer/windows/monthe.iss (Inno Setup, replaces the public NSIS/MSI): FR/EN; wizard images generated from the brand kit; welcome, licence (not preselected), privacy, security notice, requirements check (Windows x64 version, WebView2, disk space), type, folder, components, tasks, summary, progress, finish (launch unchecked, guide, release notes).
-[ ] Per-machine under Program Files (elevated helpers must not be user-replaceable). Stable AppId; upgrade keeps data; uninstall asks before deleting data (default No) and never touches recovered files. Record licence version and date, and disclose it. /VERYSILENT refused without /ACCEPTEULA=1. Static CRT in .cargo/config.toml. Binaries and helpers from one build.
-[ ] Linux .deb through Tauri bundle.linux.deb: helpers in /usr/lib/monthe-recovery, polkit policy, desktop entry, icons, dependencies; licence shown at first run.
+[x] Windows installer/windows/monthe.iss (Inno Setup, replaces the public NSIS/MSI): FR/EN; wizard images generated from the brand kit; welcome, licence (not preselected), privacy, security notice, requirements check (Windows x64 version, WebView2, disk space), type, folder, components, tasks, summary, progress, finish (launch unchecked, guide, release notes).
+[x] Per-machine under Program Files (elevated helpers must not be user-replaceable). Stable AppId; upgrade keeps data; uninstall asks before deleting data (default No) and never touches recovered files. Record licence version and date, and disclose it. /VERYSILENT refused without /ACCEPTEULA=1. Static CRT in .cargo/config.toml. Binaries and helpers from one build.
+[x] Linux .deb through Tauri bundle.linux.deb: helpers in /usr/lib/monthe-recovery, polkit policy, desktop entry, icons, dependencies; licence shown at first run.
 Tests: fresh, upgrade from 0.1.0 package, custom folder, cancel, low disk space, uninstall with data kept; CI Windows runner (clean) and this PC; .deb install, launch under xvfb, upgrade, remove on CI.
+WP7 status: installers pass their CI install tests; custom folder is refused by design; upgrade from 0.1.0, cancel and low-disk tests and an installation on the development PC were not done.
 WP7 progress: installer/windows/monthe.iss (built by scripts/build_installer.py) and the .deb configuration exist. The install folder is fixed because the read assistant only trusts Program Files, so folder choice and the custom-folder test do not apply. CI runs fixtures/installer_test.ps1 and fixtures/deb_test.sh. Not done: install test on the owner's PC, upgrade from the 0.1.0 NSIS/MSI packages, cancel and low-disk-space tests, interactive wizard review.
 
 WP8. Legal and documentation
@@ -159,12 +161,12 @@ WP8 note: the README follows the 29 topics of brief §7 grouped into 15 sections
 
 WP9. Screenshots and PDFs
 [x] Real captures on synthetic images (fixtures/generate.py) with the CDP driver of tests/smoke.mjs plus screen control for native dialogs. Installer captures from a no-elevation build of the same script, stated as such.
-[ ] scripts/build_pdfs.mjs: Markdown to HTML to PDF with Chrome (cover, paginated contents, headers, footers, page numbers, revision history). Render pages to images and check them visually.
+[x] scripts/build_pdfs.mjs: Markdown to HTML to PDF with Chrome (cover, paginated contents, headers, footers, page numbers, revision history). Render pages to images and check them visually.
 WP9 note: captures by apps/desktop/tests/capture.mjs on the image of scripts/demo_image.py, installer pages by scripts/capture_installer.ps1. Not captured: export to another disk (one physical disk here), the finish page of the wizard, Linux screens.
 
 WP10. Release and report
-[ ] Version 0.2.0 everywhere (workspace, tauri.conf.json, package.json, installer). .github/workflows/release.yml builds packages, SBOM and SHA256SUMS as artifacts. Publishing a GitHub Release requires the owner's approval.
-[ ] docs/project/QA_REPORT.md (counts; automated / simulated / virtual-device / physical / installer configured / installation performed / not done), release notes, and COMPLETION_REPORT.md with the seven categories of brief §17.
+[x] Version 0.2.0 everywhere (workspace, tauri.conf.json, package.json, installer). .github/workflows/release.yml builds packages, SBOM and SHA256SUMS as artifacts. Publishing a GitHub Release requires the owner's approval.
+[x] docs/project/QA_REPORT.md (counts; automated / simulated / virtual-device / physical / installer configured / installation performed / not done), release notes, and COMPLETION_REPORT.md with the seven categories of brief §17.
 5. Definition of done and limits
 
 Done when every box above is ticked or recorded as incomplete with its reason, CI is green on main, installers install and uninstall on the CI runner and on this PC, and the report matches the evidence.

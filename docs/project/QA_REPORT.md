@@ -1,0 +1,24 @@
+# QA report · 0.2.0 · 26 December 2026
+
+## Counts
+Workspace tests: 96 passed, 0 failed, 2 ignored. Desktop backend: 3 passed. Windows 11 x64, rustc 1.101.0, Node 24.
+
+## Automated, on this PC
+fmt, clippy (`-D warnings`), tests in both Cargo workspaces; Linux cross-check of the crates that need no C compiler; UI build, `layout.mjs` (mocked IPC), prettier; built application `smoke.mjs` (real IPC, read-only); `check_fat.py` (FAT32 3/3, exFAT 3/3, source unchanged); `check_signatures.py` (3/3 digests, partial PDF, 8/8 hostile ZIPs refused). `check_l4.py` was not rerun for 0.2.0 (last results: EXT4 12/12, NTFS 6/6).
+
+## Automated, in CI (GitHub Actions "Quality")
+Runs 14 and 15 (commits `31cb6bb`, `980c14a`) succeeded: Rust on Windows and Ubuntu, dependency audit, desktop build with Windows installer test, Linux packages with `.deb` test. Check the run of the latest commit before relying on a package. Only job results and annotations were read, not logs.
+
+## By kind of evidence
+| Kind | What it covers |
+|---|---|
+| Automated | the tests above |
+| Simulated | erasure and formatting screens: no byte written |
+| Virtual device | read-only access to a new loop device (Linux) and VHD (Windows) in CI |
+| Physical device | **none** (inventory compared once on the development disk, read-only) |
+| Installer configured and compiled | Windows Inno Setup, Debian package, AppImage |
+| Installation performed | CI runners only: Windows silent refusal without licence, refusal of another folder, install, upgrade over itself, data kept, uninstall; Debian install, launch under xvfb, reinstall, removal, data kept |
+| Not done | installation on the development PC or a user PC; interactive wizard up to the end; upgrade from the 0.1.0 NSIS/MSI; cancel and low-disk cases; AppImage launch; Linux desktop session; UAC/polkit unlock by a person; export to a second physical disk; Windows 10 |
+
+## Performance
+See [PERFORMANCE.md](../technical/PERFORMANCE.md): measured after WP2, not remeasured for 0.2.0. Idle CPU (0.49 % and 0.80 % of a core in two runs) misses the 0.5 % target on the repeat; cold start was not measured; installer 6.3 MB (target under 12 MiB).
