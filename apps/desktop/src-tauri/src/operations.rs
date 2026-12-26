@@ -167,7 +167,7 @@ impl Desktop {
         let Some(backup) = folder(app)? else {
             return Ok(Value::Null);
         };
-        let (source, input) = self.input(source_id)?;
+        let (_, input) = self.input(source_id)?;
         let guard = input.reserve(&backup, 0).map_err(|e| errors::code(&e))?;
         let tree = VolumeTree::new(input.reader()).map_err(|e| errors::code(&e))?;
         let free = fs2::available_space(guard.folder()).map_err(|_| "IO_ERROR")?;
