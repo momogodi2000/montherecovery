@@ -210,3 +210,24 @@ fn mutated_fat_and_exfat_never_panic() {
         }
     }
 }
+
+#[test]
+fn a_volume_whose_partition_table_is_gone_is_still_listed() {
+    let volume = fat();
+    let mut disk = vec![0; 1 << 20];
+    disk.extend_from_slice(&volume.0);
+    let disk = MemSource(disk, 512);
+    let mut names = Vec::new();
+    quick::list(&disk, &mut |e| {
+        names.push((e.path.clone(), e.extents.first().map(|x| x.offset)));
+        Ok(())
+    })
+    .unwrap();
+    assert!(
+        names.iter().any(|(n, _)| n.ends_with("FRAGMENT.TXT")),
+        "{names:?}"
+    );
+    assert!(names.iter().all(|(_, at)| at.is_none_or(|a| a >= 1 << 20)));
+    let report = recovery_core::diagnose::diagnose(&disk).unwrap();
+    assert_eq!((report.table, report.volumes[0].start), ("lost", 1 << 20));
+}

@@ -24,6 +24,10 @@ export function DiagnosisPanel({
   const tables: Record<string, string> = {
     gpt: "GPT",
     gpt_backup: t("GPT (copie de secours)", "GPT (backup copy)"),
+    lost: t(
+      "Aucune table lisible : volumes retrouvés par recherche",
+      "No readable table: volumes found by searching",
+    ),
     mbr: "MBR",
     none: t("Aucune", "None"),
   };

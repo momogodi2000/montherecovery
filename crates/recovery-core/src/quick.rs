@@ -2,6 +2,7 @@
 //! Metadata scan. All returned offsets are absolute within the selected source.
 use block_io::{files::*, BlockSource, Volume};
 use partition::{
+    lost,
     probe::{probe, FsKind},
     volumes,
 };
@@ -40,6 +41,13 @@ pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) ->
         let base = p.first_lba * ss;
         let volume = Volume::new(src, base, p.sectors * ss)?;
         found |= scan(&volume, base, emit)?;
+    }
+    // No table leads anywhere: look for volumes where partitions usually begin.
+    if !found {
+        for l in lost::search(src, u64::MAX)? {
+            let volume = Volume::new(src, l.start, l.bytes)?;
+            found |= scan(&volume, l.start, emit)?;
+        }
     }
     if !found {
         return Err(invalid("UNSUPPORTED_FEATURE"));

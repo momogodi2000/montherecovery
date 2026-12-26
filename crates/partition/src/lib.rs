@@ -148,6 +148,7 @@ pub fn check_gpt(src: &dyn BlockSource) -> Result<(GptState, GptState), BlockErr
     Ok((gpt_header(src, 1, None)?, gpt_header(src, last, None)?))
 }
 
+pub mod lost;
 pub mod probe;
 
 /// Validate entry geometry independently of the two header CRC diagnostics.

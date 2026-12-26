@@ -197,7 +197,7 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 | A5 | A3 | platform, reader, main.rs | fait (26/12/2026) : SMART/NVMe en lecture seule à la demande, réglage anti-veille | voir `git log crates/platform/src/smart.rs` | aucune lecture sur matériel réel (demande une élévation), requête WMI des compteurs, ioctl Linux (compilés seulement) ; pas d'indicateur visuel de veille pendant l'opération ; CI loop non vérifiée pour « non fourni » |
 | A6 | A4 | privileged-helper, channel, installer, CI | fait (26/12/2026) : `monthe-formatter`, refus, double confirmation, essai VHD en CI ; résultat CI à vérifier | voir `git log crates/privileged-helper/src/removable.rs` | aucune vraie clé, UAC/polkit réel, Linux de bout en bout (seul `mkfs` sur loop) ; CGU/EULA non revues par un juriste |
 | A7 | A2–A6 | docs | fait (26/12/2026) : matrice, CHANGELOG, rapports, captures, PDF ; `.deb` toujours absent (A1) | voir `git log CHANGELOG.md` | AUDIT et THREAT_MODEL seulement complétés, pas réécrits |
-| B1 | A7 | partition, diagnose | à faire | | |
+| B1 | A7 | partition, diagnose | fait (26/12/2026) : `partition::lost`, recherche à 63 secteurs et chaque Mio, sans écriture | voir `git log crates/partition/src/lost.rs` | secteur par secteur non proposé ; GPT de secours déjà lue avant ; diagnostic limité aux 2 premiers Gio ; aucun essai sur disque réel |
 | B2 | A7 | image.rs, UI | à faire | | |
 | B3 | B2 | recovery-core | à faire | | |
 | B4 | A7 | carving (parallélisable avec B1, B2) | à faire | | |

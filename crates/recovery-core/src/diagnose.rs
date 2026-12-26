@@ -3,11 +3,15 @@
 use crate::quick;
 use block_io::{files::invalid, BlockError, BlockSource, Volume};
 use partition::{
-    check_gpt,
+    check_gpt, lost,
     probe::{probe, FsKind},
     volumes, GptState,
 };
 use serde::Serialize;
+
+/// A diagnosis stays quick: lost volumes are only looked for near the start. The
+/// quick scan itself looks over the whole medium.
+const LOST_WINDOW: u64 = 2 << 30;
 
 /// Listing stops here: enough to prove the metadata is readable without a full inventory.
 const SAMPLE: u64 = 20_000;
@@ -175,6 +179,13 @@ pub fn diagnose(src: &dyn BlockSource) -> Result<Diagnosis, BlockError> {
             let start = p.first_lba * ss;
             let volume = Volume::new(src, start, p.sectors * ss)?;
             reports.push(inspect(&volume, start));
+        }
+        if reports.is_empty() {
+            for l in lost::search(src, LOST_WINDOW)? {
+                table = "lost";
+                let volume = Volume::new(src, l.start, l.bytes)?;
+                reports.push(inspect(&volume, l.start));
+            }
         }
     }
     let state = overall(&reports);
