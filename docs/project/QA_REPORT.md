@@ -22,3 +22,11 @@ Runs 14 and 15 (commits `31cb6bb`, `980c14a`) succeeded: Rust on Windows and Ubu
 
 ## Performance
 See [PERFORMANCE.md](../technical/PERFORMANCE.md): measured after WP2, not remeasured for 0.2.0. Idle CPU (0.49 % and 0.80 % of a core in two runs) misses the 0.5 % target on the repeat; cold start was not measured; installer 6.3 MB (target under 12 MiB).
+
+## 0.3.0 (2026-12-26)
+
+- Automated: 100 workspace tests, desktop tests, layout test (5 widths, permission-on-demand with a fixture). CI "Quality" #20 (65d57ca) succeeded on Windows and Linux, including package build and the `.deb` script.
+- Virtual device (CI only): formatting and overwrite of a new Linux loop device, green since #19.
+- On one Windows PC: the real application listed an NVMe disk and a USB key with letters, capacity and free space; documentation captures redone with the drive list masked.
+- Built here, not installed: `Monthe-Recovery-0.3.0-windows-x64-setup.exe`.
+- Not done: installing 0.3.0, accepting a real UAC prompt on a drive, any run on a Linux desktop.
