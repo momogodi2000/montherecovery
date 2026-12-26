@@ -52,9 +52,7 @@ fn migration_plan_refuses_a_backup_on_the_source_disk() {
     ]);
     assert_eq!(out.status.code(), Some(1));
     let code = json(&out.stderr)["error"]["code"].clone();
-    // A blank image has no readable volume; a readable one would be refused as same-disk.
-    assert!(
-        code == "UNSUPPORTED_FEATURE" || code == "DEST_SAME_DISK",
-        "{code}"
-    );
+    assert_eq!(code, "DEST_SAME_DISK");
+    assert_eq!(std::fs::read(&path).unwrap(), vec![0; 1 << 16]);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }

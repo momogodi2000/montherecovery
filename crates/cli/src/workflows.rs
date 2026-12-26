@@ -34,9 +34,21 @@ pub fn report(args: &[String]) -> Result<Value, BlockError> {
     Ok(json!({"written":bytes.len(),"paths_masked":true}))
 }
 
+// A file and its own directory cannot satisfy the separate-disk policy.
+// Reject this case even on runners where the OS cannot resolve a physical disk.
+fn migration_source(input: &str, folder: &Path) -> Result<RecoverySource, BlockError> {
+    if !input.starts_with("disk:") {
+        let path = Path::new(input).canonicalize()?;
+        if path.is_file() && path.parent() == Some(folder.canonicalize()?.as_path()) {
+            return Err(invalid("DEST_SAME_DISK"));
+        }
+    }
+    RecoverySource::open(input)
+}
+
 /// `migrate-plan <source> <fat32|exfat|ntfs|ext4> <backup folder> [--accept-renames]`
 pub fn migrate_plan(args: &[String], renames: bool) -> Result<Value, BlockError> {
-    let source = RecoverySource::open(&args[1])?;
+    let source = migration_source(&args[1], Path::new(&args[3]))?;
     let tree = VolumeTree::new(source.reader())?;
     let free = source.reserve(Path::new(&args[3]), 0)?;
     let plan = storage_manager::plan(
@@ -56,7 +68,7 @@ fn fs_free(folder: &Path) -> Result<u64, BlockError> {
 
 /// Inventory, copy and compare. Resumes an interrupted folder.
 pub fn migrate(args: &[String], renames: bool) -> Result<Value, BlockError> {
-    let source = RecoverySource::open(&args[1])?;
+    let source = migration_source(&args[1], Path::new(&args[3]))?;
     let tree = VolumeTree::new(source.reader())?;
     let folder = Path::new(&args[3]);
     let guard = source.reserve(folder, 0)?;
