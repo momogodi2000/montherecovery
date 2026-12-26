@@ -89,9 +89,11 @@ P8	Whole disks are carved, including allocated space	Optional "free space only" 
 Do them in order. Each ends with: checks of §1.3 green, documents updated, commit, push, CI result checked. Tick the box in docs/project/PLAN_V0.2.md.
 
 WP0. Baseline and handover
-[ ] Copy this plan to docs/project/PLAN_V0.2.md. Commit the 10 pending files (Linux CI artifact + docs), push, confirm the monthe-recovery-linux-x64 artifact.
-[ ] Add fixtures/measure.py: start time, idle CPU over 60 s, peak working set of each process, scan throughput. Record baseline in docs/technical/PERFORMANCE.md.
+[x] Copy this plan to docs/project/PLAN_V0.2.md. Commit the 10 pending files (Linux CI artifact + docs), push, confirm the monthe-recovery-linux-x64 artifact.
+[x] Add fixtures/measure.py: start time, idle CPU over 60 s, peak working set of each process, scan throughput. Record baseline in docs/technical/PERFORMANCE.md.
 Done when: CI green and baseline table filled with measured values.
+WP0 evidence: [Windows measurements](../technical/PERFORMANCE.md) and [Linux artifact](https://github.com/momogodi2000/montherecovery/actions/runs/51958823282/artifacts/17916158943) (93,932,322 bytes, commit c213ed5).
+
 WP1. Audit and threat model
 [ ] docs/technical/AUDIT.md: each feature classed as implemented / partial / placeholder / missing / not proven on hardware; findings with severity, recommendation, dependency, priority (include §3).
 [ ] docs/security/THREAT_MODEL.md: assets, trust boundaries (UI, engine, reader, writer, preview, installer), the 14 threats of the brief §6, mitigations, residual risks. State that malware already running as the same user is only partly in scope.
