@@ -6,6 +6,8 @@ Offline data recovery, drive diagnosis, imaging and migration for Windows and Li
 
 *En bref : logiciel libre de récupération de données, hors ligne et sans compte. Documentation en français : [manuel](docs/USER_GUIDE.fr.md), [installation Windows](docs/installation/windows.fr.md), [Linux](docs/installation/linux.fr.md).*
 
+![Scan results on a synthetic demo image](docs/images/en/05-results.png)
+
 ## 1. Purpose
 Get files back from a damaged or emptied medium without making things worse: sources are only read, results say how reliable they are, and nothing leaves the computer.
 
@@ -53,7 +55,7 @@ python scripts/build_installer.py
 Details and corpus checks: [developer guide](docs/DEVELOPER.en.md).
 
 ## 8. Usage and first run
-A ten-step guide opens at first launch. Then: choose an image or a drive, read the diagnosis, scan, preview, export to another disk. [User manual](docs/USER_GUIDE.en.md), [advanced recovery](docs/user-guides/advanced-recovery.en.md).
+A ten-step guide opens at first launch. Then: choose an image or a drive, read the diagnosis, scan, preview, export to another disk. [User manual](docs/USER_GUIDE.en.md), [PDF editions](docs/pdf/), [advanced recovery](docs/user-guides/advanced-recovery.en.md).
 
 ## 9. Security, permissions and privacy
 The application refuses to run elevated; only the read assistant can be. No telemetry, no network calls in the application code. [Security and privacy guide](docs/security/security-privacy.en.md), [threat model](docs/security/THREAT_MODEL.md), [privacy policy](docs/legal/privacy.en.md).

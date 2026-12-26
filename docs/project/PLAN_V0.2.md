@@ -158,8 +158,10 @@ WP8. Legal and documentation
 WP8 note: the README follows the 29 topics of brief §7 grouped into 15 sections. The legal texts have had no legal review. Guides A and G stay at their old paths.
 
 WP9. Screenshots and PDFs
-[ ] Real captures on synthetic images (fixtures/generate.py) with the CDP driver of tests/smoke.mjs plus screen control for native dialogs. Installer captures from a no-elevation build of the same script, stated as such.
+[x] Real captures on synthetic images (fixtures/generate.py) with the CDP driver of tests/smoke.mjs plus screen control for native dialogs. Installer captures from a no-elevation build of the same script, stated as such.
 [ ] scripts/build_pdfs.mjs: Markdown to HTML to PDF with Chrome (cover, paginated contents, headers, footers, page numbers, revision history). Render pages to images and check them visually.
+WP9 note: captures by apps/desktop/tests/capture.mjs on the image of scripts/demo_image.py, installer pages by scripts/capture_installer.ps1. Not captured: export to another disk (one physical disk here), the finish page of the wizard, Linux screens.
+
 WP10. Release and report
 [ ] Version 0.2.0 everywhere (workspace, tauri.conf.json, package.json, installer). .github/workflows/release.yml builds packages, SBOM and SHA256SUMS as artifacts. Publishing a GitHub Release requires the owner's approval.
 [ ] docs/project/QA_REPORT.md (counts; automated / simulated / virtual-device / physical / installer configured / installation performed / not done), release notes, and COMPLETION_REPORT.md with the seven categories of brief §17.

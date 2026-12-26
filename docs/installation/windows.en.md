@@ -26,6 +26,23 @@ There is **no folder choice**: the program goes to `C:\Program Files\Monthe Reco
 
 Silent installation requires accepting the licence: `/VERYSILENT /ACCEPTEULA=1`.
 
+These screenshots come from a no-elevation build of the same script, stopped before installing.
+
+
+![Welcome](../images/installer/en/01-welcome.png)
+
+![Licence](../images/installer/en/02-licence.png)
+
+![Privacy](../images/installer/en/03-privacy.png)
+
+![Security notice](../images/installer/en/04-security.png)
+
+![Components](../images/installer/en/05-components.png)
+
+![Additional tasks](../images/installer/en/06-tasks.png)
+
+![Summary](../images/installer/en/07-summary.png)
+
 ## First launch and permissions
 Start it from the Start menu with a standard launch (not "Run as administrator"). Only **Unlock physical drive** triggers a UAC prompt.
 

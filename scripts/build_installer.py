@@ -11,6 +11,7 @@ desktop = root / "apps" / "desktop"
 parser = argparse.ArgumentParser()
 parser.add_argument("--skip-build", action="store_true")
 parser.add_argument("--version")
+parser.add_argument("--capture", metavar="FOLDER", help="no-elevation build for wizard screenshots")
 args = parser.parse_args()
 version = args.version or json.loads((desktop / "src-tauri" / "tauri.conf.json").read_text("utf-8"))["version"]
 
@@ -31,7 +32,9 @@ if not args.skip_build:
 with tempfile.TemporaryDirectory() as images:
     subprocess.run([sys.executable, str(root / "scripts" / "installer_images.py"), images], check=True)
     subprocess.run(
-        [iscc, "/Qp", f"/DAppVersion={version}", f"/DImages={images}", str(root / "installer" / "windows" / "monthe.iss")],
+        [iscc, "/Qp", f"/DAppVersion={version}", f"/DImages={images}",
+         *(["/DCapture", f"/O{args.capture}"] if args.capture else []),
+         str(root / "installer" / "windows" / "monthe.iss")],
         check=True,
     )
-print(root / "dist-release" / f"Monthe-Recovery-{version}-windows-x64-setup.exe")
+print(Path(args.capture or root / "dist-release") / f"Monthe-Recovery-{version}-windows-x64-setup.exe")

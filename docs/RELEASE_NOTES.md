@@ -1,19 +1,25 @@
 # Release notes / Notes de version
 
-## Unreleased (0.2.0 in preparation)
+## 0.2.0 (pre-release, not published / préversion, non publiée)
 
-- Isolated preview process and separate read assistant for physical drives.
-- First-run guide, About page with bundled documents and diagnostics.
-- Lower resource use and selectable scan modes.
-- Windows installer (fixed folder under Program Files) and Debian package with a polkit policy.
+- Windows setup wizard and Linux `.deb` / AppImage.
+- Separate read-only assistant for physical drives; restricted preview process.
+- First-run guide, About screen with legal documents, diagnostics file.
+- Deep-scan type selection; WAV, AVI, SQLite, 7z and RAR 5 signatures.
+- Result filters and sorting, folder structure on export, `SHA256SUMS` and export verification.
+- Drive health (Windows), keep awake (Windows), dark theme, shortcuts.
+- Lower CPU and memory use; see docs/technical/PERFORMANCE.md.
+- Manuals and legal documents in French and English, with PDF editions.
 
-Real erasure and real formatting remain disabled. Packages are not signed.
+Not signed, not validated on real hardware. Real erasure and formatting are disabled.
 
----
+- Assistant d’installation Windows et paquets Linux `.deb` / AppImage.
+- Assistant séparé en lecture seule pour les disques ; aperçu dans un processus restreint.
+- Guide de premier lancement, écran À propos avec documents juridiques, fichier de diagnostic.
+- Choix des types de l’analyse profonde ; signatures WAV, AVI, SQLite, 7z et RAR 5.
+- Filtres et tri des résultats, arborescence à l’export, `SHA256SUMS` et vérification d’un export.
+- État de santé du disque et maintien en éveil (Windows), thème sombre, raccourcis.
+- Moins de processeur et de mémoire ; voir docs/technical/PERFORMANCE.md.
+- Manuels et documents juridiques en français et en anglais, avec éditions PDF.
 
-- Aperçu isolé et assistant de lecture séparé pour les disques physiques.
-- Guide de premier lancement, page À propos avec documents et diagnostic.
-- Consommation réduite et modes d’analyse au choix.
-- Installateur Windows (dossier fixe sous Program Files) et paquet Debian avec règle polkit.
-
-L’effacement et le formatage réels restent désactivés. Les paquets ne sont pas signés.
+Non signé, non validé sur matériel réel. L’effacement et le formatage réels sont désactivés.

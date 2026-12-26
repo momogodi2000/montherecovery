@@ -527,7 +527,7 @@ function App() {
         <small>
           Monthe Recovery
           <br />
-          0.1.0 · {t("Développement", "Development")}
+          0.2.0 · {t("Préversion", "Pre-release")}
         </small>
       </nav>
       <main aria-busy={busy}>

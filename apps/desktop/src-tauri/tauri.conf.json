@@ -1,6 +1,6 @@
 {
   "productName": "Monthe Recovery",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.monthenetwork.recovery",
   "build": {
     "beforeBuildCommand": "npm run build",

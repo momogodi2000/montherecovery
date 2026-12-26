@@ -26,6 +26,23 @@ Il n’y a **pas de choix de dossier** : le programme va dans `C:\Program Files\
 
 L’installation silencieuse exige l’acceptation de la licence : `/VERYSILENT /ACCEPTEULA=1`.
 
+Ces captures viennent d’une construction sans élévation du même script, arrêtée avant l’installation.
+
+
+![Accueil](../images/installer/fr/01-welcome.png)
+
+![Licence](../images/installer/fr/02-licence.png)
+
+![Confidentialité](../images/installer/fr/03-privacy.png)
+
+![Avis de sécurité](../images/installer/fr/04-security.png)
+
+![Composants](../images/installer/fr/05-components.png)
+
+![Tâches](../images/installer/fr/06-tasks.png)
+
+![Récapitulatif](../images/installer/fr/07-summary.png)
+
 ## Premier lancement et autorisations
 Lancez-le depuis le menu Démarrer, sans « Exécuter en tant qu’administrateur ». Seul **Déverrouiller le disque physique** provoque une demande UAC.
 
