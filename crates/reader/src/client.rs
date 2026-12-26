@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! A remote source owns its connection. Never switch devices on a shared stream.
 use super::{Answer, Command, Empty, Identity, Open, Range};
 use block_io::{inventory::Disk, BlockError, BlockSource};

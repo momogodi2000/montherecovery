@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! FAT32 read-only directory traversal. D3 p.14, REC-02/04.
 use block_io::{files::*, le16, le32, BlockSource};
 use std::collections::HashSet;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Local UTC journal (D5 p. 7). Events carry codes only; paths are masked by default (RG-19).
 use std::{
     fs::{self, OpenOptions},

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only NTFS MFT and unnamed DATA streams. D3 p.14.
 use block_io::{files::*, le16, le32, le64, BlockSource};
 use std::collections::HashSet;

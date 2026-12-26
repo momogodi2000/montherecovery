@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! D3 p. 7, 15: the write assistant. Typed, versioned, size-limited messages; a frozen plan;
 //! a single-use, short-lived token; identity read again after the lock.
 #[cfg(feature = "device-write")]

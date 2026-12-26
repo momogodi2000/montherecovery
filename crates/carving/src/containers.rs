@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! RIFF, SQLite, 7z and RAR 5. Only declared structure and checksums are read.
 use super::{Confidence, MAX_FILE};
 use block_io::{crc32, le32, BlockError, BlockSource};

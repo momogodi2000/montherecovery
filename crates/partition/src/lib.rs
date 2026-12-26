@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Lecture bornée des tables MBR et GPT (principale et de secours).
 use block_io::{crc32, le32, le64, BlockError, BlockSource};
 

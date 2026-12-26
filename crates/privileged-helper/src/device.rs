@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Physical drives. Compiled only with `device-write`; NOT validated on real hardware.
 use crate::{Backend, Opened};
 use block_io::{

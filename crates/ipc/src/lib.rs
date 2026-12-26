@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Bounded local control frames. A separate length-prefixed binary frame follows
 //! a successful read header so a 1 MiB read never expands into a JSON byte array.
 use serde::{de::DeserializeOwned, Deserialize, Serialize};

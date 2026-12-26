@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Local Linux metadata. Reject incomplete topology instead of guessing write safety.
 use super::{Disk, PartitionInfo};
 use std::{

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Generate a disposable partitioned image with a known PNG. Never overwrite a file."""
 from pathlib import Path
 from hashlib import sha256

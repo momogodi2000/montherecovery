@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! FOR-01/02, REC-05, DAT-02 and the version 1 to 2 migration.
 use evidence::{report::Format, Store};
 use recovery_core::block::MemSource;

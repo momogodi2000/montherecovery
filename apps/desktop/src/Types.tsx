@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 type T = (fr: string, en: string) => string;
 
 export const FAMILIES: [string, string][] = [

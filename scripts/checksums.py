@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Writes SHA256SUMS for the release artefacts of a folder (SEC-04).
 
 usage: python scripts/checksums.py [folder, default dist-release]

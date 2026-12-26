@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # CI only. A unique, new virtual disk is attached read-only and never initialized.
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true

@@ -153,8 +153,10 @@ Tests: fresh, upgrade from 0.1.0 package, custom folder, cancel, low disk space,
 WP7 progress: installer/windows/monthe.iss (built by scripts/build_installer.py) and the .deb configuration exist. The install folder is fixed because the read assistant only trusts Program Files, so folder choice and the custom-folder test do not apply. CI runs fixtures/installer_test.ps1 and fixtures/deb_test.sh. Not done: install test on the owner's PC, upgrade from the 0.1.0 NSIS/MSI packages, cancel and low-disk-space tests, interactive wizard review.
 
 WP8. Legal and documentation
-[ ] docs/legal/ FR and EN, each with a version: EULA, terms of use, privacy policy, disclaimer, security and data handling, copyright and trademark, third-party notices (generated from scripts/sbom.py with licence texts), contribution rules (DCO). The licence page must not add restrictions to the GPL. SPDX header in source files. Update SECURITY.md.
-[ ] Rewrite README.md (29 sections of brief §7). Guides A–G of brief §8 under docs/user-guides, docs/installation, docs/security, docs/technical, FR and EN; keep links from old paths.
+[x] docs/legal/ FR and EN, each with a version: EULA, terms of use, privacy policy, disclaimer, security and data handling, copyright and trademark, third-party notices (generated from scripts/sbom.py with licence texts), contribution rules (DCO). The licence page must not add restrictions to the GPL. SPDX header in source files. Update SECURITY.md.
+[x] Rewrite README.md (29 sections of brief §7). Guides A–G of brief §8 under docs/user-guides, docs/installation, docs/security, docs/technical, FR and EN; keep links from old paths.
+WP8 note: the README follows the 29 topics of brief §7 grouped into 15 sections. The legal texts have had no legal review. Guides A and G stay at their old paths.
+
 WP9. Screenshots and PDFs
 [ ] Real captures on synthetic images (fixtures/generate.py) with the CDP driver of tests/smoke.mjs plus screen control for native dialogs. Installer captures from a no-elevation build of the same script, stated as such.
 [ ] scripts/build_pdfs.mjs: Markdown to HTML to PDF with Chrome (cover, paginated contents, headers, footers, page numbers, revision history). Render pages to images and check them visually.

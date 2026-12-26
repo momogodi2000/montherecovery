@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only virtual devices. Invoked only by the two CI fixtures.
 use monthe_ipc::Envelope;
 use monthe_reader::{Command, Devices, Identity, Session};

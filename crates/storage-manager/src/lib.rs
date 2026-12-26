@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! MIG-01–05, UC5. Copy, compare, authorise, then restore. The source is only read and the
 //! backup is never deleted: this crate contains no removal of backed-up data.
 pub mod plan;

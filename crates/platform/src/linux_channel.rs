@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The desktop listens in its own private runtime directory. pkexec starts the client.
 use std::{
     fs::{self, Permissions},

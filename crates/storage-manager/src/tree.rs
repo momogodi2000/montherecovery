@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Readable file trees: a parsed volume (no driver needed) or an ordinary folder.
 use crate::Result;
 use recovery_core::{

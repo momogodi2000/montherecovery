@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Fail closed before reading any user-controlled bytes.
 use std::io::{Error, Result};
 

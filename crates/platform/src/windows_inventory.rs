@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Query the same local Storage provider as Get-Disk and Get-Partition.
 use super::{Disk, PartitionInfo};
 use serde::Deserialize;

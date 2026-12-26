@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! MIG-01: space, maximum size, forbidden names and collisions are listed before copying.
 use crate::{File, Result, Tree};
 use recovery_core::{block::files::invalid, export::safe_name};

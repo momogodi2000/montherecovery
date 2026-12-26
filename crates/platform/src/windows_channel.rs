@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Local one-instance byte pipe. The desktop is the server and never impersonates.
 use std::{
     ffi::OsString,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! REC-01. Only OS inventory can supply a device path. No caller-provided shell text.
 use crate::{geometry, BlockError, BlockSource};
 #[cfg(test)]

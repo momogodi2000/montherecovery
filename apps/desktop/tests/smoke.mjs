@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Starts the built application (Windows) and checks that the real IPC answers.
 // usage: node tests/smoke.mjs <monthe-recovery.exe>   Read-only commands only.
 import assert from "node:assert/strict";

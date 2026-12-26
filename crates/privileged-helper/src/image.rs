@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Disposable disk image files: the only target available without the `device-write` feature.
 use crate::{Backend, Opened};
 use sanitize::{

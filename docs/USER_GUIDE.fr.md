@@ -1,61 +1,82 @@
-# Monthe Recovery : guide d’utilisation
+# Monthe Recovery : manuel utilisateur
 
-Version 0.1.0, non signée, non validée sur matériel. Elle convient à des essais sur images et sur des copies de travail.
+Non signé, non validé sur matériel réel. Essayez-le d’abord sur des images et des copies de travail. Licence de ce guide : CC BY 4.0.
 
 ## Avant tout
-- Cessez d’écrire sur le support à récupérer. N’installez rien dessus et ne le formatez pas.
+- N’écrivez plus sur le support à récupérer. N’y installez rien et ne le formatez pas.
 - Exportez toujours vers un **autre disque physique**. L’application refuse le disque source.
-- Bruit mécanique ou erreurs répétées : arrêtez et confiez le support à un laboratoire.
-- Des données écrasées, ou effacées par TRIM sur un SSD, sont en général perdues.
+- Bruit mécanique ou erreurs répétées : arrêtez et confiez le disque à un laboratoire.
+- Les données écrasées, ou effacées par TRIM sur un SSD, sont généralement perdues.
 
-## Installation
-Windows 11 x64 : lancez l’installateur `-windows-x64-setup.exe` (installation sous Program Files). Vérifiez d’abord son empreinte avec le fichier `SHA256SUMS` :
+## Installation et premier lancement
+Voir le guide [Windows](installation/windows.fr.md) ou [Linux](installation/linux.fr.md). Au premier lancement, un guide en dix étapes présente les précautions, les autorisations, les limites et quelques réglages. Il ne touche à aucun support. Il n’apparaît qu’une fois ; le manuel et les documents juridiques restent dans **À propos**.
 
-```powershell
-Get-FileHash .\nom-du-paquet -Algorithm SHA256
-```
+## L’interface
+- À gauche : **Accueil**, **Récupérer**, **Gérer un support**, **Effacer** (simulation), **Sessions**, **À propos**. Alt+1 à Alt+6 les ouvrent.
+- En haut : français ou anglais. Les couleurs suivent le thème clair ou sombre du système.
 
-Le paquet n’étant pas signé, Windows affiche un avertissement. Utilisez un compte standard : l’application refuse de démarrer en administrateur.
-Linux x64 : les paquets `.deb` et AppImage sont construits par la chaîne d’intégration mais n’ont pas encore été installés ni essayés. Vérifiez leur empreinte avec `sha256sum -c SHA256SUMS`.
+## Choisir une source
+- **Ouvrir une image RAW** : un fichier image secteur par secteur. Aucune autorisation particulière.
+- **Afficher les disques** : liste les disques avec leur bus, leur taille et, sous Windows, l’état de santé signalé par le système. Imagez d’abord un disque signalé en mauvais état. « Non disponible » signifie que le système n’a rien indiqué.
+- **Déverrouiller le disque physique** : demande une autorisation système pour un petit assistant en lecture seule. Fonctionne uniquement avec l’application installée.
 
-## Récupérer des fichiers
-1. Ouvrez **Récupérer** et choisissez une image RAW ou un support listé.
-2. Lisez le diagnostic : lisible, incompatible, corrompu, chiffré, défaillant ou non détecté.
-3. Lancez l’analyse rapide (noms et dates conservés), puis au besoin l’analyse approfondie (signatures, noms perdus).
-4. Filtrez, ouvrez un aperçu, cochez les fichiers, puis **Exporter** vers un autre disque.
-5. Vérifiez vos fichiers. « Copie vérifiée » signifie que la copie correspond à ce qui a été lu, pas que le fichier d’origine est intact.
+Lisez le diagnostic : lisible, incompatible, corrompu, chiffré, défaillant ou non détecté.
 
-Une analyse peut être mise en pause et reprise avec la même source. **Annuler l’opération** arrête un export, une image ou une copie.
+## Analyser
+- **Analyse rapide** : lit le système de fichiers (FAT32, exFAT, NTFS, EXT4) ; noms et dates conservés.
+- **Analyse profonde** : cherche des signatures : PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 5. Les noms sont perdus et les fichiers de plus de 64 Mio sont coupés. Ne cochez que les types utiles pour aller plus vite.
+- Une analyse peut être mise en pause, annulée et reprise avec la même source. Trois modes de ressources dans les réglages : **Éco** (défaut, priorité réduite), **Normal** et **Rapide** (aperçus plus grands).
 
-## Créer une image
-Depuis la gestion, choisissez un dossier vide sur un autre disque disposant d’environ deux fois la capacité de la source. `report.json` indique la couverture et le SHA-256. Après une interruption, reprenez dans le même dossier. `incomplete.raw` signale des zones illisibles remplies de zéros.
+## Choisir et prévisualiser
+Recherchez par nom ; filtrez par état et type ; triez par nom, taille ou date ; **Tout sélectionner** prend jusqu’à 500 résultats. L’espace nécessaire est affiché. **Aperçu** montre du texte, de l’hexadécimal ou une vignette ; rien n’est exécuté.
+
+| État | Signification |
+|---|---|
+| Validé | la structure est complète |
+| Partiel | une partie du fichier manque |
+| Suspect | l’espace a pu être réutilisé |
+| Non vérifiable | le contenu ne peut pas être contrôlé |
+
+## Exporter
+1. Cochez les fichiers, gardez ou non **Conserver l’arborescence**, puis **Choisir la destination** sur un autre disque.
+2. Chaque copie est relue et comparée. Rien n’est jamais remplacé.
+3. Un fichier `SHA256SUMS` est écrit à côté. Plus tard, **Sessions → Vérifier un export** les contrôle à nouveau.
+
+« Copie vérifiée » signifie que la copie correspond à ce qui a été lu, pas que le fichier d’origine est intact.
+
+## Images disque
+**Gérer un support** : choisissez un dossier vide sur un autre disque avec environ deux fois la capacité source libre. `report.json` donne la couverture et le SHA-256. Après interruption, reprenez dans le même dossier. `incomplete.raw` signale des zones illisibles remplies de zéros.
 
 ## Migrer un support
-1. **Gérer**, ouvrez la source, choisissez le format visé puis le dossier de sauvegarde sur un autre disque.
+1. **Gérer un support**, ouvrez la source, choisissez le format cible puis un dossier de sauvegarde sur un autre disque.
 2. Corrigez les problèmes listés (fichier trop grand, nom interdit, collision, place) ou acceptez les renommages.
-3. **Copier puis comparer**. La source est seulement lue.
-4. Saisissez la phrase affichée pour autoriser le reformatage, puis reformatez **vous-même** avec l’outil de votre système.
-5. Désignez le volume vide, puis **Restaurer et vérifier**.
+3. **Copier puis comparer**. La source n’est que lue.
+4. Saisissez la phrase affichée, puis reformatez **vous-même** avec l’outil de votre système.
+5. Sélectionnez le volume vide, puis **Restaurer et vérifier**.
 
-La sauvegarde n’est jamais supprimée. Droits, propriétaires, liens, flux secondaires et dossiers vides ne sont pas conservés.
+La sauvegarde n’est jamais supprimée. Droits, propriétaires, liens, flux alternatifs et dossiers vides ne sont pas conservés.
 
-## Effacement
-Seule une **simulation** est proposée : aucun octet n’est effacé. Ne vous fiez pas à cette application pour céder un support.
+## Effacement et formatage
+Seules des **simulations** sont proposées : aucun octet n’est modifié. Ne comptez pas sur cette application avant de céder un disque.
 
-## Rapports, historique, confidentialité
-Après une analyse, saisissez le nom de l’opérateur et enregistrez un rapport JSON, CSV ou PDF. Un rapport local n’est pas un certificat. Pour un usage probatoire, utilisez un bloqueur d’écriture matériel.
-L’historique contient des noms de fichiers. Vous pouvez l’exporter ou le supprimer. Les réglages permettent de masquer les chemins et de fixer la durée des journaux. Aucune donnée n’est envoyée sur le réseau.
+## Sessions, rapports et historique
+Rouvrez une session et sélectionnez la même source pour continuer. Après une analyse, saisissez le nom de l’opérateur et enregistrez un rapport JSON, CSV ou PDF. Un rapport local n’est pas un certificat. L’historique contient des noms de fichiers ; vous pouvez l’exporter ou le supprimer. Voir la [politique de confidentialité](legal/privacy.fr.md).
 
-| Données | Windows | Linux |
-|---|---|---|
-| Sessions | `%LOCALAPPDATA%\MontheRecovery` | `~/.local/share/monthe-recovery` |
-| Réglages `config.toml` | même dossier | `~/.config/monthe-recovery` |
-| Journaux | sous-dossier `logs` | `~/.local/state/monthe-recovery/logs` |
+## Dépannage et questions
+| Problème ou code | Que faire |
+|---|---|
+| L’application ne démarre pas | utilisez un compte standard, pas administrateur ni root ; une seule instance à la fois |
+| `ACCESS_DENIED` | déverrouillez le disque ou utilisez une image |
+| `READER_UNAVAILABLE` | utilisez l’application installée et acceptez la demande du système |
+| `DEST_SAME_DISK` | choisissez un autre disque physique |
+| `NO_SPACE` | libérez de la place ou réduisez la sélection |
+| `IDENTITY_CHANGED` | rouvrez la bonne source |
+| `HASH_MISMATCH` | ne supprimez rien et recopiez |
+| `UNSUPPORTED_FEATURE` | essayez l’analyse profonde |
 
-Sauvegardez `sessions.db` application fermée. La désinstallation ne touche pas vos exports.
+**Peut-il tout récupérer ?** Non. **Envoie-t-il mes données ?** Non. **Peut-il effacer mon disque de façon sûre ?** Pas dans cette version. **Où sont mes fichiers ?** Dans le dossier choisi à l’export.
 
 ## Ligne de commande
-`monthe` sans argument affiche la syntaxe. `--json` donne une sortie structurée. Code 0 : traité ; 1 : erreur ; 2 : usage incorrect.
+`monthe --help` affiche la syntaxe. `--json` donne une sortie structurée. Code de retour 0 : terminé ; 1 : erreur ; 2 : usage incorrect.
 
-## En cas d’erreur
-Chaque message indique une action. `DEST_SAME_DISK` : choisissez un autre disque. `NO_SPACE` : libérez de la place. `IDENTITY_CHANGED` : rouvrez la bonne source. `HASH_MISMATCH` : ne supprimez rien, recommencez la copie.
+Contact : yvangodimomo@gmail.com · monthenetwork.com

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! EFF-01. Never accept executable names or argument strings from the UI.
 use crate::{Backend, Opened};
 use sanitize::engine::refusals;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Bounded PDF carving. Validate classic cross-reference offsets without rendering.
 use super::{Confidence, MAX_FILE};
 use block_io::{BlockError, BlockSource};

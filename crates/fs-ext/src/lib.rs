@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! EXT4 read-only traversal. D3 p.14, STO-10. No journal replay or driver.
 use block_io::{files::*, le16, le32, BlockSource};
 use std::collections::HashSet;

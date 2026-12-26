@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! UC5 and the L6 exit condition: interruption at every stage and every file.
 use recovery_core::block::{files::invalid, BlockSource};
 use std::{cell::Cell, fs, path::Path};

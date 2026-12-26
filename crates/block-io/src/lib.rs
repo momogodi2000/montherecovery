@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Accès en lecture seule et borné à une source (image disque).
 pub mod cache;
 pub mod inventory;

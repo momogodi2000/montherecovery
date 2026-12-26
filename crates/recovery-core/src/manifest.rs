@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! `SHA256SUMS` beside exported files, and the later check against it.
 use serde::Serialize;
 use sha2::{Digest, Sha256};

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the installer wizard images from the brand kit. usage: installer_images.py <output folder>"""
 import os, sys
 from PIL import Image

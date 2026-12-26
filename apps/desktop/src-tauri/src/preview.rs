@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! One short-lived process per bounded preview. No raw image reaches the UI.
 use evidence::Result;
 use serde::{Deserialize, Serialize};

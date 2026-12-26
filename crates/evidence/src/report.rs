@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! FOR-01/02, UC7. Local reports in JSON, CSV and PDF. No file content is ever included.
 use crate::{db, ExportRecord, Item, Job, Result, Store};
 use recovery_core::journal::{mask, now_utc};

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Recherche de fichiers par signature, avec validation structurelle.
 use block_io::{crc32, BlockError, BlockSource};
 

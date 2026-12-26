@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Windows release baseline. Requires psutil, desktop npm dependencies and built binaries.
 Run from repo root with no other instance open. Only a fresh synthetic image is scanned.
 """

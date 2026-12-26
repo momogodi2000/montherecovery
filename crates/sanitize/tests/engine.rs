@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! T04, T05, VER-01/04 on in-memory media with injected faults.
 use sanitize::engine::{execute, refusals, Hazards, Outcome, Status, Target, Verification};
 use sanitize::{ErasePlan, Event, Identity};

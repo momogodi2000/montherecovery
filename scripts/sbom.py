@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """CycloneDX 1.5 inventory of every Rust and npm component (SEC-04). Standard library only.
 
 usage: python scripts/sbom.py [output, default dist-release/sbom.cdx.json]

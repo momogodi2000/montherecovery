@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! RG-02/03. Physical origin is resolved from the OS and never supplied as a CLI disk label.
 use block_io::{files::*, inventory, BlockSource, ImageSource};
 use std::path::{Path, PathBuf};

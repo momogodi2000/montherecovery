@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Framed IPC on a private stdin/stdout pair. Physical writes excluded by default.
 //! `monthe-eraser [--allow-image-writes]`
 use monthe_ipc::{Envelope, Sequence, MAX_REPLY};

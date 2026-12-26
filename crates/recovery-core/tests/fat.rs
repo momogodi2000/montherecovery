@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use recovery_core::{
     block::{files::Entry, sha256, BlockSource, MemSource},
     quick,

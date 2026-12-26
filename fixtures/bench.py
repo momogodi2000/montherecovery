@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """PERF-02/03/05 on synthetic images: throughput and peak memory of the deep scan.
 
 usage: python fixtures/bench.py <monthe binary> [size in MiB, default 1024]

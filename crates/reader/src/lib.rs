@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Strict read-only command set. All paths and handles stay inside the process.
 use block_io::{
     inventory::{self, DeviceSource, Disk},

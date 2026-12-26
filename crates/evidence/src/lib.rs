@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Versioned local sessions. Only metadata is persisted.
 pub mod report;
 use recovery_core::settings::ResourceMode;

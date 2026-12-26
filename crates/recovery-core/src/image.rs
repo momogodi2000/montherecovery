@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! IMG-01–03. Immutable checkpoint segments, then verified RAW assembly.
 use crate::destination::RecoverySource;
 use block_io::{files::*, BlockError, BlockSource};

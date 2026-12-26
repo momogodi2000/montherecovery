@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Sondage des systèmes de fichiers : identifie sans jamais écrire.
 use block_io::{le16, le32, BlockError, BlockSource};
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! EFF-02, SAFE-02/04/06, VER-01/03/04. Single-pass zero overwrite with read-back.
 use crate::{ErasePlan, Event, Identity, State};
 use serde::Serialize;

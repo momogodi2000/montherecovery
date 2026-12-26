@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Generate a ZIP/PDF corpus with independent Python libraries and check the CLI."""
 import hashlib
 import io

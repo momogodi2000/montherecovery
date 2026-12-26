@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! exFAT boot regions, allocation bitmap and File entry sets.
 use block_io::{files::*, le16, le32, le64, BlockError, BlockSource};
 use fs_fat::Layout;

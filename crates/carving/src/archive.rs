@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Strict single-disk ZIP validation. No entry is extracted or executed.
 use super::{Candidate, Confidence, MAX_FILE};
 use block_io::{le16, le32, BlockError, BlockSource};

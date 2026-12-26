@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Reports, migration and erase planning. Planning commands write nothing on the source.
 use recovery_core::{
     block::{files::invalid, inventory, BlockError, BlockSource, ImageSource},

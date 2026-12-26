@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! UC1, REC-01, STO-11, GEN-03. Read-only diagnosis with one state per volume (D2 p. 6).
 use crate::quick;
 use block_io::{files::invalid, BlockError, BlockSource, Volume};

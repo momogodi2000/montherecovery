@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! D5 p. 7 `config.toml`. Unknown keys and out-of-range values are rejected, never guessed.
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::Path};

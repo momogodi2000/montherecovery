@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! UX-04: JSON output, exit codes and refusals of the planning commands.
 use std::process::{Command, Output};
 

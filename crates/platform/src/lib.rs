@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Native process checks and priority changes for disposable worker threads.
 #[cfg(windows)]
 pub fn standard_account() -> bool {

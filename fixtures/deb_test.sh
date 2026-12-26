@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Installs, starts, reinstalls and removes the Debian package on a disposable CI runner.
 # usage: deb_test.sh <package.deb>
 set -euo pipefail

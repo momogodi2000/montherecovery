@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Synthetic deep scan. Measure a control signal through persisted terminal state.
 use evidence::Store;
 use recovery_core::block::{BlockError, BlockSource};

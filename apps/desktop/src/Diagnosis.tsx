@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { ShieldCheck, CircleAlert } from "lucide-react";
 import type { Diagnosis } from "./api";
 import { formatBytes, type T } from "./i18n";

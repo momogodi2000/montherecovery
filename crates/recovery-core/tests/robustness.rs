@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! T06: hostile or truncated input. Each parser must return, without panic or overflow.
 //! Seeded, so a failure is reproducible. Built with overflow checks (test profile).
 use recovery_core::{block::MemSource, carve, diagnose::diagnose, quick};

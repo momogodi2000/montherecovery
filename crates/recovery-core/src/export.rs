@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Garde-fous de l'export : nom sûr et destination distincte de la source.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ExportError {

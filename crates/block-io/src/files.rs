@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared read-only mapping from logical file offsets to validated source ranges.
 use crate::{BlockError, BlockSource};
 use serde::Serialize;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Machine d'états et moteur d'effacement. Ce crate n'ouvre aucun périphérique :
 //! il n'agit qu'à travers le trait [`engine::Target`] fourni par l'assistant d'écriture.
 pub mod engine;

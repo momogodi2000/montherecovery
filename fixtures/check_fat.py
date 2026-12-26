@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Independent FATtools 1.1.23 integration corpus. Only fresh private images."""
 import hashlib
 import json

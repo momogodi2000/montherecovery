@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! The preview worker. It is a library so that the desktop package ships the same program.
 use serde::Serialize;
 use std::io::{Cursor, Read};

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Build a new image only, without raw devices or administrative rights.
 const fs = require("node:fs/promises");
 const {execFileSync} = require("node:child_process");

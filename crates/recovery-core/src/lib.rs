@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 pub use block_io as block;
 pub use carving as carve;
 pub use partition::{self, probe};

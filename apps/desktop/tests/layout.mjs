@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Frontend-only checks. The IPC adapter is a fixture, never shipped with the app.
 import { chromium } from "playwright-core";
 import { preview } from "vite";

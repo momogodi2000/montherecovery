@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Check untouched images, MBR volume offsets, and malformed copies through the release CLI."""
 import hashlib
 import json

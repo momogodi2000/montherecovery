@@ -1,67 +1,77 @@
 # Monthe Recovery
 
-Récupération de données, diagnostic et migration de supports, hors ligne. Version 0.1.0, non signée, non validée sur matériel. Ne pas installer sur le support à récupérer.
+Offline data recovery, drive diagnosis, imaging and migration for Windows and Linux. French and English interface.
 
-- Guide : [français](docs/USER_GUIDE.fr.md), [English](docs/USER_GUIDE.en.md)
-- Développement : [français](docs/DEVELOPER.fr.md), [English](docs/DEVELOPER.en.md)
-- [État final](docs/project/FINAL_STATUS.md), [suivi](docs/project/PROGRESS.md), [matrice](docs/project/TRACEABILITY_MATRIX.md), [jalons](docs/project/ROADMAP.md), [sécurité](SECURITY.md)
+> **Status: 0.2.0, pre-release.** Unsigned packages, not validated on real hardware, no independent security or legal review. Real erasure and formatting are disabled.
 
-## Développement
+*En bref : logiciel libre de récupération de données, hors ligne et sans compte. Documentation en français : [manuel](docs/USER_GUIDE.fr.md), [installation Windows](docs/installation/windows.fr.md), [Linux](docs/installation/linux.fr.md).*
 
-Rust stable et Python 3. Sous Windows, utiliser les outils C++ MSVC et ajouter le répertoire utilisateur .cargo/bin au PATH du terminal si nécessaire.
+## 1. Purpose
+Get files back from a damaged or emptied medium without making things worse: sources are only read, results say how reliable they are, and nothing leaves the computer.
 
+## 2. Key features and status
+| Feature | State |
+|---|---|
+| Quick scan of FAT32, exFAT, NTFS, EXT4 | implemented, tested on synthetic images |
+| Deep scan: PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 5 | implemented, structure checks only |
+| Preview in a restricted process | implemented |
+| Verified export, `SHA256SUMS`, later verification | implemented |
+| Disk imaging with resume | implemented |
+| Migration (backup, you reformat, restore) | implemented |
+| Physical drives through a read-only assistant | implemented; UAC/polkit flow not tested interactively |
+| Drive health from the system | Windows only, best effort |
+| Erasure and formatting | **simulation only** |
+| Free-space-only scan, RAID, macOS, mobile devices | not available |
+
+## 3. Architecture
+```
+ React UI (WebView) ── typed commands ──> Rust engine (standard user)
+                                           ├── images (read-only)
+                                           ├── monthe-preview  (restricted, one sample)
+                                           └── monthe-reader   (elevated, read-only) ──> disks
+```
+Stack: Rust (stable), Tauri 2, React 19, SQLite, Inno Setup.
+
+## 4. Repository
+`crates/` engine · `apps/desktop/` application · `fixtures/` synthetic media and tests · `installer/` · `scripts/` · `docs/`.
+
+## 5. Systems and requirements
+Windows 10 1809+ or 11, x64, WebView2. Linux x86_64 with WebKitGTK 4.1 and polkit. A second physical disk to export to. Tested on Windows 11 and the CI's Windows Server and Ubuntu runners.
+
+## 6. Installation
+Windows: run the setup program (licence, privacy, security notice, components; fixed folder under Program Files). [Guide](docs/installation/windows.en.md).
+Linux: `sudo apt install ./<package>.deb`. [Guide](docs/installation/linux.en.md).
+Packages are CI artifacts; no public release has been published yet.
+
+## 7. Development, build and tests
 ```sh
 cargo test --workspace --locked
 cargo build --release --locked
-python fixtures/generate.py tmp/demo
-cargo run -p cli -- inspect tmp/demo/simple.img --json
-cargo run -p cli -- scan-image tmp/demo/simple.img --json
-cargo run -p cli -- verify tmp/demo/simple.img 5426b230d5d4b79a91cb7d303d8558500df94fd717a3acd96b942e1d5a24e123
-cargo run -p cli -- devices --json
+cd apps/desktop && npm ci && npm run build && npm test
+python scripts/build_installer.py
 ```
+Details and corpus checks: [developer guide](docs/DEVELOPER.en.md).
 
-Le générateur exige un dossier neuf. Les images RAW de la CLI utilisent des secteurs de 512 octets. L'inventaire contient des identifiants sensibles, à masquer avant tout partage. Le code de retour vaut 0 après traitement, 1 pour une erreur et 2 pour un usage incorrect. Aucun effacement réel disponible.
+## 8. Usage and first run
+A ten-step guide opens at first launch. Then: choose an image or a drive, read the diagnosis, scan, preview, export to another disk. [User manual](docs/USER_GUIDE.en.md), [advanced recovery](docs/user-guides/advanced-recovery.en.md).
 
-## Analyse rapide
+## 9. Security, permissions and privacy
+The application refuses to run elevated; only the read assistant can be. No telemetry, no network calls in the application code. [Security and privacy guide](docs/security/security-privacy.en.md), [threat model](docs/security/THREAT_MODEL.md), [privacy policy](docs/legal/privacy.en.md).
 
-Utiliser `monthe list image.img --json` sur un volume FAT32, exFAT, NTFS ou EXT4 compatible. La commande retourne au plus 500 fichiers, leur identifiant, date locale disponible, état, nombre de fragments et SHA-256 des données lisibles. Pour la page suivante, ajouter le dernier identifiant après le chemin. Une empreinte calculée sur un fichier supprimé reste à comparer avec une référence. Les hypothèses de contiguïté restent suspectes. La commande `list` n’écrit rien.
+## 10. Limitations
+Overwritten or trimmed data is lost. Fragmented files are not reassembled by the deep scan. Carved files are limited to 64 MiB. See the [disclaimer](docs/legal/disclaimer.en.md).
 
-## Corpus FAT indépendant
+## 11. Troubleshooting
+[Administrator guide](docs/technical/administration.en.md).
 
-Installer FATtools==1.1.23 et hexdump==3.3 dans un environnement Python isolé. Après compilation, exécuter `python fixtures/check_fat.py target/release/monthe.exe` sous Windows ou `python fixtures/check_fat.py target/release/monthe` sous Linux. Prévoir 128 Mio temporaires. Le script crée uniquement des images neuves.
+## 12. Roadmap
+Hardware validation and independent review before any destructive feature; signed packages; free-space-only scan. [Plan and progress](docs/project/PLAN_V0.2.md).
 
-## Analyse approfondie, export et imagerie
+## 13. Contributing
+[CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately: [SECURITY.md](SECURITY.md).
 
-- `monthe scan-image image.img [après] --json` cherche JPEG, PNG, PDF, ZIP, DOCX, XLSX, GIF et MP4. Les pages contiennent au plus 500 résultats. La validation porte sur la structure. Un résultat partiel ne garantit pas un fichier exploitable.
-- `monthe recover image.img quick 1 dossier --json` recalcule la liste et exporte le premier fichier. Utiliser deep pour les signatures. Garder la même source entre liste et export. Une copie vérifiée peut contenir un fichier partiel ou suspect. Ne jamais exécuter un fichier récupéré.
-- `monthe image image.img dossier --json` exige un répertoire vide sur un autre disque physique et environ deux fois la capacité source libre. Les segments et cartes restent sur la destination. Après interruption, ajouter --resume avec les mêmes chemins. Vérifier report.json, la couverture et le SHA-256. Le code 3 et incomplete.raw signalent des secteurs illisibles remplis de zéros. Arrêter en cas de bruit mécanique ou d’erreurs répétées. Le logiciel ne remplace pas un bloqueur matériel.
-- Pour rejouer le corpus de signatures avec pypdf 6.21.4, lancer `python fixtures/check_signatures.py target/release/monthe.exe`. Sous Linux, omettre .exe. Voir [limites et preuves](docs/sprints/SPRINT_03.md).
+## 14. Licence and attribution
+Code: GPL-3.0-or-later ([LICENSE](LICENSE)). Guides: CC BY 4.0. Name and logo: [reserved](docs/legal/copyright-trademark.en.md). [Third-party notices](docs/legal/THIRD_PARTY_NOTICES.md).
 
-## Corpus NTFS et EXT4
-
-Sur Windows, installer le générateur mke2fs et placer les bibliothèques DiscUtils.Core, DiscUtils.Streams et DiscUtils.Ntfs 0.16.13 (netstandard2.0) sous tmp/l4. Les scripts créent des images dans des répertoires temporaires neufs, sans monter de disque. Si nécessaire, indiquer le fichier mke2fs.conf dans MKE2FS_CONFIG.
-
-```powershell
-npm install --prefix tmp/l4 --ignore-scripts ext2fs@4.2.5
-$env:NODE_PATH="$pwd/tmp/l4/node_modules"
-$ext1=node fixtures/make_ext.cjs 1024
-$ext4=node fixtures/make_ext.cjs 4096
-$ntfs=pwsh fixtures/make_ntfs.ps1 tmp/l4   # PowerShell 7 requis
-python fixtures/check_l4.py target/release/monthe.exe $ext1 $ext4 $ntfs
-```
-
-Voir [compatibilité](docs/project/COMPATIBILITY.md). Les images générées sont conservées pour les essais de l’interface.
-
-## Application de bureau / Desktop
-
-Avec Node.js 24, Rust stable, les outils C++ MSVC et WebView2, depuis apps/desktop, utiliser les commandes suivantes. Les tests d’interface utilisent Chrome installé localement. Lancer l’application depuis un compte standard.
-
-```sh
-npm ci
-npm run build
-npm test
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo run --manifest-path src-tauri/Cargo.toml
-```
-
-Use a standard account. Choose **Manage storage** and open a RAW image. Read the diagnosis before browsing. Pick another physical disk for export. Reopen the same source to resume a saved scan. Sessions store local metadata, including file names. Erasure is a simulation only.
+## 15. Developer and contact
+© ING. MOMO GODI YVAN · ETS MONTHE NETWORK, Yaoundé, Cameroon · yvangodimomo@gmail.com · [monthenetwork.com](https://monthenetwork.com)

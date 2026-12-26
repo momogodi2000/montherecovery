@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! D3 p. 15: replay, expiry, wrong phrase, unknown version — on disposable images only.
 use privileged_helper::{image::Images, Session};
 use serde_json::{json, Value};

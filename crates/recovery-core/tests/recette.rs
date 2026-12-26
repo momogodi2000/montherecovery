@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use recovery_core::{block::*, carve::*, export::*, partition::*, probe::*};
 
 use sanitize::*;

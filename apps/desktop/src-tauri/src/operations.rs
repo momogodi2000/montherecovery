@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Long read-side operations: diagnosis, export, imaging, reports, migration and erase planning.
 //! Folders are only ever chosen through native dialogs, never received from the interface.
 use crate::{Desktop, Migrating, Result};

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Per-operation bounded read-ahead. Never share a cache across identity checks.
 use crate::{BlockError, BlockSource};
 use std::{collections::VecDeque, sync::Mutex};

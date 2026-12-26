@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! GIF, MP4, DOCX and XLSX (D1 p. 5) on synthetic bytes.
 use block_io::MemSource;
 use carving::{carve, Confidence};

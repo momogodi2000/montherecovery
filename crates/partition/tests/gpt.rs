@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use block_io::{crc32, MemSource};
 use partition::{check_gpt, volumes, GptState};
 

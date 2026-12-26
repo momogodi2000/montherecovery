@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { rpc, type ErasePlan, type Source } from "./api";

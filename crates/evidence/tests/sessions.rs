@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use evidence::Store;
 use recovery_core::block::MemSource;
 use std::sync::atomic::AtomicU8;

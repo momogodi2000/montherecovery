@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Used by fixtures/measure.py. Wait for a visible window and a usable backend.
 import { chromium } from "playwright-core";
 const endpoint = "http://127.0.0.1:" + Number(process.argv[2]);

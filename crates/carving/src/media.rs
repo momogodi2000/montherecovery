@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! GIF block walk and ISO BMFF (MP4) box walk. Structure only, nothing is decoded.
 use super::{Confidence, MAX_FILE};
 use block_io::{BlockError, BlockSource};

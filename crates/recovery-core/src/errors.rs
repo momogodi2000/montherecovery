@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Stable error codes with a safe next action (D3 p. 12), shared by the CLI and the desktop.
 use block_io::BlockError;
 use std::io::ErrorKind;

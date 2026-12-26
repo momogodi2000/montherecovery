@@ -1,4 +1,5 @@
-﻿# Installs, upgrades and removes the Windows package. Needs an elevated shell.
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Installs, upgrades and removes the Windows package. Needs an elevated shell.
 # usage: installer_test.ps1 -Setup <setup.exe> [-Log <result file>]
 param([Parameter(Mandatory)][string]$Setup, [string]$Log)
 $ErrorActionPreference = 'Stop'

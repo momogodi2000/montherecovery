@@ -98,6 +98,7 @@ Source: "{#Root}target\release\monthe.exe"; DestDir: "{app}"; Components: cli; F
 Source: "{#Root}LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Components: app
 Source: "{#Root}SECURITY.md"; DestDir: "{app}\docs"; Components: app
 Source: "{#Root}docs\RELEASE_NOTES.md"; DestDir: "{app}\docs"; Components: app
+Source: "{#Root}docs\legal\*.md"; DestDir: "{app}\docs\legal"; Components: app
 Source: "{#Root}docs\USER_GUIDE.fr.md"; DestDir: "{app}\docs"; Components: guides
 Source: "{#Root}docs\USER_GUIDE.en.md"; DestDir: "{app}\docs"; Components: guides
 

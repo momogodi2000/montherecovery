@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Crée une image EXT4 de 64 Mio contenant une photo et un schéma supprimés.
 # Usage : sh scripts/image_test.sh photo.jpg schema.png
 set -eu

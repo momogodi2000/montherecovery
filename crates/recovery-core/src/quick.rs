@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! Metadata scan. All returned offsets are absolute within the selected source.
 use block_io::{files::*, BlockSource, Volume};
 use partition::{

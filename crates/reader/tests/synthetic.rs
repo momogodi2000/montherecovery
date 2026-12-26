@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use block_io::{inventory::Disk, BlockSource, MemSource};
 use monthe_ipc::{Envelope, Error, Result};
 use monthe_reader::{Command, Devices, Identity, Session};

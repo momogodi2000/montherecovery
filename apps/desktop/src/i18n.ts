@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 export type T = (fr: string, en: string) => string;
 export const formatBytes = (n: number, en: boolean) => {
   const units = en

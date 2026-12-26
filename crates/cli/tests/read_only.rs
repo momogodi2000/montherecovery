@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use recovery_core::block::{sha256, MemSource};
 use std::{fs, process::Command};
 

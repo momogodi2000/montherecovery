@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builds the Windows installer from one build of the application and its helpers.
 
 usage: python scripts/build_installer.py [--skip-build] [--version X.Y.Z]
