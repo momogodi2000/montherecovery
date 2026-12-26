@@ -1,0 +1,11 @@
+{
+  "offset": 1048573,
+  "simple.img": {
+    "sha256": "5426b230d5d4b79a91cb7d303d8558500df94fd717a3acd96b942e1d5a24e123",
+    "bytes": 2097152
+  },
+  "reference.png": {
+    "sha256": "b6f9841ace7435bc9bcf690866b3bc6f5dab1617cdf3b38e3e9a4da4d21e9e9c",
+    "bytes": 72
+  }
+}

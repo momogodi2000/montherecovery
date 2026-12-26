@@ -1,0 +1,564 @@
+//! Versioned local sessions. Only metadata is persisted.
+pub mod report;
+use recovery_core::{
+    block::{
+        files::{invalid, Entry, Extent},
+        sha256, BlockError, BlockSource,
+    },
+    carve, quick,
+};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::{
+    cell::RefCell,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+pub type Result<T> = std::result::Result<T, &'static str>;
+const DB: &str = "SESSION_ERROR";
+fn db(_: rusqlite::Error) -> &'static str {
+    DB
+}
+fn scan_error(e: BlockError) -> &'static str {
+    match e {
+        BlockError::Invalid(s) => s,
+        BlockError::OutOfBounds { .. } => "OUT_OF_BOUNDS",
+        BlockError::Io(_) => "DEVICE_GONE",
+    }
+}
+
+#[derive(Clone, Serialize, Debug)]
+pub struct Job {
+    pub id: i64,
+    pub state: String,
+    pub mode: String,
+    pub created: String,
+    pub size: u64,
+    pub offset: u64,
+    pub count: u64,
+    pub last_event: Option<String>,
+    #[serde(skip_serializing)]
+    pub fingerprint: String,
+}
+/// Contents up to this size are hashed during the scan so that duplicates can be grouped.
+const HASH_LIMIT: u64 = 16 << 20;
+const PREVIEW_TEXT: u64 = 64 << 10;
+const PREVIEW_IMAGE: u64 = 4 << 20;
+
+/// A bounded sample of a candidate. `data` is base64 for images, plain text otherwise.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct Preview {
+    pub kind: &'static str,
+    pub mime: &'static str,
+    pub data: String,
+    pub truncated: bool,
+}
+#[derive(Serialize, Debug, Clone)]
+pub struct ExportRecord {
+    pub name: String,
+    pub bytes: u64,
+    pub sha256: Option<String>,
+    pub error: Option<String>,
+    pub utc: String,
+}
+#[derive(Serialize, Debug)]
+pub struct Item {
+    pub id: i64,
+    pub name: String,
+    pub status: String,
+    pub reason: String,
+    pub size: u64,
+    pub modified: Option<String>,
+    pub deleted: bool,
+    pub offset: Option<u64>,
+    pub ext: String,
+    pub sha256: Option<String>,
+    /// Number of candidates of this session with identical content, itself included.
+    pub copies: u64,
+}
+
+fn base64(data: &[u8]) -> String {
+    const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = c
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
+        for i in 0..4 {
+            out.push(if i <= c.len() {
+                T[(n >> (18 - 6 * i) & 63) as usize] as char
+            } else {
+                '='
+            });
+        }
+    }
+    out
+}
+
+/// Only passive raster images and text are rendered; nothing is ever executed (RG-17).
+fn render(sample: &[u8], total: u64) -> Preview {
+    let mime = if sample.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if sample.starts_with(b"\xff\xd8\xff") {
+        Some("image/jpeg")
+    } else if sample.starts_with(b"GIF8") {
+        Some("image/gif")
+    } else {
+        None
+    };
+    if let Some(mime) = mime {
+        if sample.len() as u64 == total {
+            return Preview {
+                kind: "image",
+                mime,
+                data: base64(sample),
+                truncated: false,
+            };
+        }
+    }
+    let sample = &sample[..sample.len().min(PREVIEW_TEXT as usize)];
+    let truncated = (sample.len() as u64) < total;
+    let text = match std::str::from_utf8(sample) {
+        Ok(t) => Some(t),
+        // A cut in the middle of a character is not a sign of binary content.
+        Err(e) if truncated && e.error_len().is_none() => {
+            std::str::from_utf8(&sample[..e.valid_up_to()]).ok()
+        }
+        Err(_) => None,
+    };
+    let printable =
+        |t: &str| !t.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'));
+    match text.filter(|t| printable(t)) {
+        Some(t) => Preview {
+            kind: "text",
+            mime: "text/plain",
+            data: t.to_owned(),
+            truncated,
+        },
+        None => Preview {
+            kind: "hex",
+            mime: "text/plain",
+            data: sample
+                .chunks(16)
+                .take(32)
+                .map(|row| row.iter().map(|b| format!("{b:02x} ")).collect::<String>() + "\n")
+                .collect(),
+            truncated: total > 512,
+        },
+    }
+}
+
+pub fn fingerprint(src: &dyn BlockSource, key: &str) -> Result<String> {
+    let mut hash = Sha256::new();
+    hash.update(key.as_bytes());
+    hash.update(src.len().to_le_bytes());
+    hash.update(src.sector_size().to_le_bytes());
+    let n = src.len().min(65536);
+    let mut buf = vec![0; n as usize];
+    for pos in [0, (src.len() - n) / 2, src.len() - n] {
+        src.read_at(pos, &mut buf).map_err(scan_error)?;
+        hash.update(&buf);
+    }
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+/// Check cancellation during traversal and file validation as well as between candidates.
+struct Controlled<'a> {
+    inner: &'a dyn BlockSource,
+    signal: &'a dyn Fn() -> std::result::Result<(), BlockError>,
+}
+impl BlockSource for Controlled<'_> {
+    fn sector_size(&self) -> u32 {
+        self.inner.sector_size()
+    }
+    fn len(&self) -> u64 {
+        self.inner.len()
+    }
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> std::result::Result<(), BlockError> {
+        (self.signal)()?;
+        self.inner.read_at(offset, buf)
+    }
+}
+
+pub struct Store(Connection);
+impl Store {
+    pub fn open(path: &Path) -> Result<Self> {
+        let mut conn = Connection::open(path).map_err(db)?;
+        conn.busy_timeout(Duration::from_secs(4)).map_err(db)?;
+        conn.execute_batch(
+            "PRAGMA foreign_keys=ON;PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF;",
+        )
+        .map_err(db)?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(db)?;
+        let version: i64 = tx
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(db)?;
+        match version {
+            0 => {
+                tx.execute_batch(include_str!("schema.sql")).map_err(db)?;
+                tx.execute_batch(include_str!("schema_v2.sql")).map_err(db)?
+            }
+            1 => tx.execute_batch(include_str!("schema_v2.sql")).map_err(db)?,
+            2 => (),
+            _ => return Err("SCHEMA_VERSION"),
+        }
+        tx.commit().map_err(db)?;
+        Ok(Self(conn))
+    }
+    /// Called once by the application's single instance before accepting any task.
+    pub fn interrupt(&self) -> Result<()> {
+        self.0
+            .execute(
+                "UPDATE jobs SET state='interrupted' WHERE state='running'",
+                [],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    pub fn create(&mut self, src: &dyn BlockSource, key: &str, mode: &str) -> Result<i64> {
+        if !matches!(mode, "deep" | "quick") || src.is_empty() || src.len() > i64::MAX as u64 {
+            return Err("INVALID_SCAN");
+        }
+        let identity = fingerprint(src, key)?;
+        let geometry =
+            serde_json::json!({"bytes":src.len(),"sector":src.sector_size()}).to_string();
+        let tx = self.0.transaction().map_err(db)?;
+        tx.execute(
+            "INSERT INTO sources(fingerprint,geometry) VALUES (?,?)",
+            params![identity, geometry],
+        )
+        .map_err(db)?;
+        let source = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO jobs(source_id,kind,state,mode) VALUES (?,'scan','created',?)",
+            params![source, mode],
+        )
+        .map_err(db)?;
+        let id = tx.last_insert_rowid();
+        tx.execute("INSERT INTO checkpoints VALUES (?,0,1)", [id])
+            .map_err(db)?;
+        tx.commit().map_err(db)?;
+        Ok(id)
+    }
+    pub fn jobs(&self) -> Result<Vec<Job>> {
+        let mut query=self.0.prepare("SELECT j.id,j.state,j.mode,j.created_at,json_extract(s.geometry,'$.bytes'),c.offset,(SELECT count(*) FROM candidates WHERE job_id=j.id),s.fingerprint,(SELECT code FROM events WHERE job_id=j.id ORDER BY id DESC LIMIT 1) FROM jobs j JOIN sources s ON s.id=j.source_id JOIN checkpoints c ON c.job_id=j.id WHERE c.version=1 ORDER BY j.id DESC").map_err(db)?;
+        let rows = query
+            .query_map([], |r| {
+                Ok(Job {
+                    id: r.get(0)?,
+                    state: r.get(1)?,
+                    mode: r.get(2)?,
+                    created: r.get(3)?,
+                    size: r.get(4)?,
+                    offset: r.get(5)?,
+                    count: r.get(6)?,
+                    fingerprint: r.get(7)?,
+                    last_event: r.get(8)?,
+                })
+            })
+            .map_err(db)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
+    pub fn checked(&self, id: i64, src: &dyn BlockSource, key: &str) -> Result<Job> {
+        let job = self
+            .jobs()?
+            .into_iter()
+            .find(|j| j.id == id)
+            .ok_or("UNKNOWN_JOB")?;
+        if job.fingerprint != fingerprint(src, key)? || job.offset > src.len() {
+            return Err("IDENTITY_CHANGED");
+        }
+        Ok(job)
+    }
+    pub fn delete(&mut self, id: i64) -> Result<()> {
+        let tx = self.0.transaction().map_err(db)?;
+        let source: i64 = tx
+            .query_row(
+                "SELECT source_id FROM jobs WHERE id=? AND state!='running'",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?
+            .ok_or("JOB_BUSY_OR_MISSING")?;
+        tx.execute("DELETE FROM jobs WHERE id=?", [id])
+            .map_err(db)?;
+        tx.execute(
+            "DELETE FROM sources WHERE id=? AND NOT EXISTS(SELECT 1 FROM jobs WHERE source_id=?)",
+            [source, source],
+        )
+        .map_err(db)?;
+        tx.commit().map_err(db)
+    }
+    pub fn page(
+        &self,
+        id: i64,
+        after: i64,
+        status: &str,
+        search: &str,
+        limit: u32,
+    ) -> Result<Vec<Item>> {
+        if limit == 0 || limit > 500 || search.len() > 512 {
+            return Err("PAGE_LIMIT");
+        }
+        let mut q=self.0.prepare("SELECT id,name,status,reason,size,modified,deleted,offset,ext,digest,CASE WHEN digest IS NULL THEN 1 ELSE (SELECT count(*) FROM candidates d WHERE d.job_id=c.job_id AND d.digest=c.digest) END FROM candidates c WHERE job_id=?1 AND id>?2 AND (?3='' OR status=?3) AND instr(lower(name),lower(?4))>0 ORDER BY id LIMIT ?5").map_err(db)?;
+        let rows = q
+            .query_map(params![id, after, status, search, limit], |r| {
+                let offset: i64 = r.get(7)?;
+                Ok(Item {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    status: r.get(2)?,
+                    reason: r.get(3)?,
+                    size: r.get(4)?,
+                    modified: r.get(5)?,
+                    deleted: r.get(6)?,
+                    offset: u64::try_from(offset).ok(),
+                    ext: r.get(8)?,
+                    sha256: r.get(9)?,
+                    copies: r.get(10)?,
+                })
+            })
+            .map_err(db)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
+    pub fn selected(&self, job: i64, id: i64) -> Result<Entry> {
+        self.0.query_row("SELECT name,status,size,modified,deleted,extents FROM candidates WHERE job_id=? AND id=?",params![job,id],|r|{
+ let status=match r.get::<_,String>(1)?.as_str(){"valid"=>"valid","partial"=>"partial","suspect"=>"suspect",_=>"unverifiable"};
+ let raw:String=r.get(5)?;
+ let extents=serde_json::from_str(&raw).map_err(|_|rusqlite::Error::InvalidQuery)?;
+ Ok(Entry{path:r.get(0)?,status,size:r.get(2)?,modified:r.get(3)?,deleted:r.get(4)?,extents,reason:"stored metadata"})
+ }).map_err(db)
+    }
+    /// Read a bounded sample from the still-identical source.
+    pub fn preview(&self, job: i64, id: i64, src: &dyn BlockSource) -> Result<Preview> {
+        let entry = self.selected(job, id)?;
+        let view = entry.view(src).map_err(scan_error)?;
+        let total = view.len();
+        let limit = if total <= PREVIEW_IMAGE {
+            total
+        } else {
+            PREVIEW_TEXT
+        };
+        let mut sample = vec![0; limit as usize];
+        view.read_at(0, &mut sample).map_err(scan_error)?;
+        Ok(render(&sample, total))
+    }
+    pub fn record_export(
+        &self,
+        job: i64,
+        name: &str,
+        bytes: u64,
+        outcome: std::result::Result<&str, &str>,
+    ) -> Result<()> {
+        self.0
+            .execute(
+                "INSERT INTO exports(job_id,name,bytes,sha256,error) VALUES (?,?,?,?,?)",
+                params![job, name, bytes, outcome.ok(), outcome.err()],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    pub fn exports(&self, job: i64) -> Result<Vec<ExportRecord>> {
+        let mut q = self
+            .0
+            .prepare("SELECT name,bytes,sha256,error,utc FROM exports WHERE job_id=? ORDER BY id")
+            .map_err(db)?;
+        let rows = q
+            .query_map([job], |r| {
+                Ok(ExportRecord {
+                    name: r.get(0)?,
+                    bytes: r.get(1)?,
+                    sha256: r.get(2)?,
+                    error: r.get(3)?,
+                    utc: r.get(4)?,
+                })
+            })
+            .map_err(db)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
+    /// DAT-02: forget every session that is not running.
+    pub fn delete_all(&mut self) -> Result<u64> {
+        let mut removed = 0;
+        for job in self.jobs()? {
+            if job.state != "running" {
+                self.delete(job.id)?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+    fn persist(&self, id: i64, offset: u64, items: &[(i64, Entry, Option<String>)]) -> Result<()> {
+        let tx = self.0.unchecked_transaction().map_err(db)?;
+        {
+            let mut insert=tx.prepare("INSERT INTO candidates(job_id,offset,ext,name,size,modified,deleted,extents,status,reason,digest) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(job_id,offset,ext) DO NOTHING").map_err(db)?;
+            for (n, e, digest) in items {
+                let at = e.extents.first().map_or(-*n, |v| v.offset as i64);
+                let ext = e.path.rsplit_once('.').map_or("", |v| v.1);
+                let ranges = serde_json::to_string(&e.extents).map_err(|_| DB)?;
+                insert
+                    .execute(params![
+                        id, at, ext, e.path, e.size, e.modified, e.deleted, ranges, e.status,
+                        e.reason,
+                        digest
+                    ])
+                    .map_err(db)?;
+            }
+        }
+        tx.execute(
+            "UPDATE checkpoints SET offset=? WHERE job_id=?",
+            params![offset, id],
+        )
+        .map_err(db)?;
+        tx.commit().map_err(db)
+    }
+    fn state(&self, id: i64, state: &str, code: &str) -> Result<()> {
+        let tx = self.0.unchecked_transaction().map_err(db)?;
+        tx.execute("UPDATE jobs SET state=? WHERE id=?", params![state, id])
+            .map_err(db)?;
+        tx.execute(
+            "INSERT INTO events(job_id,code) VALUES (?,?)",
+            params![id, code],
+        )
+        .map_err(db)?;
+        tx.commit().map_err(db)
+    }
+    pub fn run(
+        &self,
+        id: i64,
+        src: &dyn BlockSource,
+        key: &str,
+        control: &std::sync::atomic::AtomicU8,
+        mut progress: impl FnMut(u64, u64),
+    ) -> Result<()> {
+        let job = self.checked(id, src, key)?;
+        if self.0.execute("UPDATE jobs SET state='running' WHERE id=? AND state IN ('created','paused','interrupted','failed')",[id]).map_err(db)?!=1{return Err("JOB_STATE")}
+        let batch = RefCell::new(Vec::new());
+        let count = std::cell::Cell::new(0i64);
+        let cursor = std::cell::Cell::new(job.offset);
+        let mut last = Instant::now();
+        let signal = || match control.load(std::sync::atomic::Ordering::Relaxed) {
+            1 => Err(invalid("PAUSED")),
+            2 => Err(invalid("CANCELLED")),
+            _ => Ok(()),
+        };
+        let src = &Controlled {
+            inner: src,
+            signal: &signal,
+        };
+        let add = |entry: Entry| {
+            signal()?;
+            let n = count.get() + 1;
+            count.set(n);
+            // Unreadable or incomplete ranges simply stay without a digest.
+            let digest = if entry.size > 0 && entry.size <= HASH_LIMIT {
+                match entry.view(src).and_then(|v| sha256(&v)) {
+                    Ok(d) => Some(d),
+                    Err(BlockError::Invalid(s @ ("PAUSED" | "CANCELLED"))) => {
+                        return Err(invalid(s))
+                    }
+                    Err(_) => None,
+                }
+            } else {
+                None
+            };
+            let mut rows = batch.borrow_mut();
+            rows.push((n, entry, digest));
+            if rows.len() >= 128 {
+                self.persist(id, cursor.get(), &rows).map_err(invalid)?;
+                rows.clear()
+            }
+            Ok(())
+        };
+        let result = if job.mode == "deep" {
+            carve::scan_from(
+                src,
+                1 << 20,
+                job.offset,
+                |c| {
+                    let valid = c.confidence == carve::Confidence::Validated;
+                    add(Entry {
+                        path: format!("file_{}.{}", c.offset, c.ext),
+                        size: c.len,
+                        modified: None,
+                        deleted: false,
+                        extents: vec![Extent {
+                            offset: c.offset,
+                            bytes: c.len,
+                        }],
+                        status: if valid { "valid" } else { "partial" },
+                        reason: if valid { "structure" } else { "incomplete" },
+                    })
+                },
+                |offset| {
+                    cursor.set(offset);
+                    if last.elapsed() >= Duration::from_millis(250) {
+                        let mut rows = batch.borrow_mut();
+                        self.persist(id, offset, &rows).map_err(invalid)?;
+                        rows.clear();
+                        progress(offset, src.len());
+                        last = Instant::now();
+                    }
+                    signal()
+                },
+            )
+        } else {
+            quick::list(src, &mut |e| {
+                if last.elapsed() >= Duration::from_millis(250) {
+                    progress(0, src.len());
+                    last = Instant::now()
+                }
+                add(e)
+            })
+        };
+        let state = match result {
+            Ok(()) => "done",
+            Err(BlockError::Invalid("PAUSED")) => "paused",
+            Err(BlockError::Invalid("CANCELLED")) => "cancelled",
+            Err(e) => {
+                let code = scan_error(e);
+                self.state(id, "failed", code)?;
+                return Err(code);
+            }
+        };
+        if let Err(code) = self.persist(
+            id,
+            if state == "done" {
+                src.len()
+            } else {
+                cursor.get()
+            },
+            &batch.borrow(),
+        ) {
+            self.state(id, "failed", code)?;
+            return Err(code);
+        }
+        self.state(id, state, state)?;
+        if state == "done" {
+            progress(src.len(), src.len())
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod render_tests {
+    use super::*;
+
+    #[test]
+    fn previews_are_bounded_and_passive() {
+        assert_eq!(base64(b"Ma"), "TWE=");
+        assert_eq!(base64(b"Man"), "TWFu");
+        assert_eq!(render(b"bonjour\n", 8).kind, "text");
+        assert_eq!(render(b"\x89PNG\r\n\x1a\n", 8).mime, "image/png");
+        assert_eq!(render(b"<svg onload=x>\x00", 15).kind, "hex");
+        let big = vec![b'a'; 100_000];
+        let preview = render(&big, 100_000);
+        assert!(preview.truncated && preview.data.len() == PREVIEW_TEXT as usize);
+    }
+}

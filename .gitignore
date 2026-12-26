@@ -1,0 +1,11 @@
+/tmp/
+/target/
+**/node_modules/
+**/dist/
+*.img
+*.raw
+*.db*
+*.partial
+.env
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

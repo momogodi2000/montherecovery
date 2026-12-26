@@ -1,0 +1,19 @@
+[package]
+name = "evidence"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+rusqlite = {version = "0.37", features = ["bundled"]}
+recovery-core = {path = "../recovery-core"}
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+rusqlite = {version = "0.37", features = ["bundled"]}

@@ -1,0 +1,80 @@
+use evidence::Store;
+use recovery_core::block::MemSource;
+use std::sync::atomic::AtomicU8;
+fn fixture() -> MemSource {
+    let mut bytes = vec![0; 2 << 20];
+    for i in [0, 12345, 1048575] {
+        bytes[i..i + 10].copy_from_slice(b"%PDF-1.4\n\n");
+        bytes[i + 10..i + 15].copy_from_slice(b"%%EOF");
+    }
+    bytes[200..221].copy_from_slice(b"PRIVATE_PAYLOAD_11234");
+    MemSource(bytes, 512)
+}
+#[test]
+fn restart_resume_filter_and_delete() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("sessions.db");
+    let disk = fixture();
+    let mut store = Store::open(&file).unwrap();
+    let id = store.create(&disk, "secret-path", "deep").unwrap();
+    store
+        .run(id, &disk, "secret-path", &AtomicU8::new(1), |_, _| {})
+        .unwrap();
+    assert_eq!(store.jobs().unwrap()[0].state, "paused");
+    drop(store);
+    let mut store = Store::open(&file).unwrap();
+    assert_eq!(
+        store.run(id, &disk, "changed", &AtomicU8::new(0), |_, _| {}),
+        Err("IDENTITY_CHANGED")
+    );
+    store
+        .run(id, &disk, "secret-path", &AtomicU8::new(0), |_, _| {})
+        .unwrap();
+    let job = store.jobs().unwrap().remove(0);
+    assert_eq!(
+        (job.state.as_str(), job.offset, job.count),
+        ("done", disk.0.len() as u64, 3)
+    );
+    let first = store.page(id, 0, "partial", "PDF", 2).unwrap();
+    assert_eq!(first.len(), 2);
+    let second = store.page(id, first[1].id, "", "", 500).unwrap();
+    assert_eq!(second.len(), 1);
+    assert_eq!(
+        store.selected(id, second[0].id).unwrap().extents[0].offset,
+        1048575
+    );
+    assert!(store.page(id, 0, "", "", 501).is_err());
+    let raw = std::fs::read(&file).unwrap();
+    assert!(!raw.windows(21).any(|w| w == b"PRIVATE_PAYLOAD_11234"));
+    assert!(!raw.windows(11).any(|w| w == b"secret-path"));
+    store.delete(id).unwrap();
+    assert!(store.jobs().unwrap().is_empty());
+    assert!(store.page(id, 0, "", "", 100).unwrap().is_empty());
+}
+#[test]
+fn interrupted_checkpoint_replay_is_idempotent() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("sessions.db");
+    let mut store = Store::open(&file).unwrap();
+    let disk = fixture();
+    let id = store.create(&disk, "1", "deep").unwrap();
+    store
+        .run(id, &disk, "1", &AtomicU8::new(0), |_, _| {})
+        .unwrap();
+    let db = rusqlite::Connection::open(&file).unwrap();
+    db.execute_batch("UPDATE jobs SET state='running'; UPDATE checkpoints SET offset=5678;")
+        .unwrap();
+    store.interrupt().unwrap();
+    store
+        .run(id, &disk, "1", &AtomicU8::new(0), |_, _| {})
+        .unwrap();
+    assert_eq!(store.jobs().unwrap()[0].count, 3);
+    let next = store.create(&disk, "2", "deep").unwrap();
+    store
+        .run(next, &disk, "2", &AtomicU8::new(2), |_, _| {})
+        .unwrap();
+    assert_eq!(store.jobs().unwrap()[0].state, "cancelled");
+    assert!(store
+        .run(next, &disk, "2", &AtomicU8::new(0), |_, _| {})
+        .is_err());
+}

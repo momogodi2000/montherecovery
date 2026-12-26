@@ -1,0 +1,85 @@
+# Exigences V3
+I indispensable, P important, S souhaitable, R reporté hors V1. Le tableau de traçabilité sert de référence pour les critères individuels.
+- **GEN-01** (I, p. 6) Séparer récupération, gestion et effacement en trois espaces indépendants — 3 espaces isolés
+- **GEN-02** (I, p. 6) Fonctionner sans connexion et sans compte — Essai hors ligne sans compte
+- **GEN-03** (I, p. 6) Distinguer support incompatible, corrompu, chiffré et non détecté — 4 cas distincts au diagnostic
+- **REC-01** (I, p. 7) Inventorier les supports : modèle, capacité, bus, identifiant, partitions, montage, secteurs — Disque, volume et image sont clairement distingués
+- **REC-02** (I, p. 7) Analyse rapide à partir des métadonnées restantes — Nom, chemin et dates restitués si présents ; champs inconnus signalés
+- **REC-03** (I, p. 7) Analyse profonde par signatures — PDF, JPEG, PNG et ZIP d’abord ; structure validée et taille bornée
+- **REC-04** (I, p. 7) Reconstruire les fichiers — Fichiers contigus, puis fragments si les métadonnées le permettent ; rien n’est inventé
+- **REC-05** (I, p. 7) Présenter les résultats — État, origine, position, taille, type et motif de confiance ; doublons regroupés
+- **REC-06** (I, p. 7) Exporter en sécurité — Autre disque physique, espace contrôlé, noms nettoyés, SHA-256 calculé
+- **IMG-01** (P, p. 7) Créer une image RAW sur un autre support — Taille, identifiant, zones illisibles et politique de remplissage enregistrés
+- **IMG-02** (P, p. 7) Contrôler l’image par SHA-256 — Empreinte vérifiée avant reprise ; image incomplète signalée comme telle
+- **IMG-03** (P, p. 7) Gérer les secteurs défectueux — Tentatives limitées, reprise possible, conseil d’arrêt en cas de panne mécanique
+- **FOR-01** (P, p. 7) Tracer le dossier — Opérateur, heure UTC, version, méthode, erreurs, empreintes ; export JSON, CSV et PDF
+- **FOR-02** (P, p. 7) Rappeler les exigences probatoires — Bloqueur matériel recommandé et limite juridique affichée
+- **STO-10** (P, p. 7) Lire une clé EXT4 sous Windows sans pilote — Contenu affiché et exportable
+- **STO-11** (I, p. 7) Diagnostiquer un volume RAW — Table, superbloc, chiffrement et erreurs examinés ; message « ne pas formater »
+- **STO-12** (I, p. 7) Parcourir les fichiers — Liste, taille, dates, aperçu isolé et export
+- **STO-13** (I, p. 7) Respecter la matrice de compatibilité — Aucun format annoncé sans test réussi
+- **STO-14** (P, p. 8) Documenter les cas inter-systèmes — Résultats et limites publiés pour chaque système
+- **MIG-01** (P, p. 8) Contrôler avant de copier — Espace, taille maximale, noms interdits et collisions listés
+- **MIG-02** (P, p. 8) Copier puis comparer — Tailles et SHA-256 identiques, sinon arrêt
+- **MIG-03** (P, p. 8) Autoriser le reformatage seulement après vérification — Impossible si une empreinte diffère
+- **MIG-04** (P, p. 8) Conserver la sauvegarde — Jamais supprimée automatiquement
+- **MIG-05** (P, p. 8) Tracer les transformations — Manifeste des noms, droits et liens modifiés
+- **EFF-01** (S, p. 8) Formatage logique FAT32, exFAT, NTFS ou EXT4 — Distinct de l’effacement ; jamais présenté comme sûr
+- **EFF-02** (S, p. 8) Écrasement intégral des blocs accessibles — Couverture mesurée, erreurs consignées
+- **EFF-03** (R, p. 8) Effacement natif du contrôleur — Seulement pour les modèles et firmwares validés
+- **EFF-04** (R, p. 8) Effacement cryptographique — Seulement si le chiffrement et la destruction des clés sont vérifiables
+- **SAFE-01** (I, p. 8) Séparer écrans, processus et droits — Aucun chemin d’écriture dans le mode récupération
+- **SAFE-02** (S, p. 8) Refuser les cibles dangereuses — Disque système, volume monté, disque utilisé par une tâche
+- **SAFE-03** (S, p. 8) Confirmer l’identité du support — Phrase à saisir, puis contrôle juste avant l’exécution
+- **SAFE-04** (S, p. 8) Aucun effacement automatique, distant ou en lot — Mode simulation disponible
+- **SAFE-05** (S, p. 8) Expliquer les effets d’une interruption — Aucune relance aveugle après coupure
+- **SAFE-06** (S, p. 8) Dire la vérité sur le résultat — Jamais « succès » si la vérification est incomplète
+- **VER-01** (S, p. 8) Relire après écrasement — Mode intégral ou échantillonné, indiqué au rapport
+- **VER-02** (R, p. 8) Vérifier une méthode native — États et journaux du contrôleur consultés
+- **VER-03** (S, p. 8) Limiter la portée du contrôle — « Aucun fichier trouvé » ne vaut pas preuve d’effacement
+- **VER-04** (S, p. 8) Qualifier le résultat — Réussi et vérifié, partiel, échoué, interrompu ou non vérifiable
+- **UX-01** (I, p. 9) Assistant guidé — Étapes visibles, retour possible, conséquences expliquées
+- **UX-02** (P, p. 9) Accessibilité — Clavier, contraste WCAG 2.2 AA visé, zoom de 125 à 200 %
+- **UX-03** (P, p. 9) Deux langues — Français et anglais complets
+- **UX-04** (I, p. 9) Ligne de commande — Mêmes fonctions de lecture, sortie JSON, codes de retour
+- **DAT-01** (I, p. 9) Garder les sessions en local — Reprise après arrêt ; aucun contenu de fichier en base
+- **DAT-02** (P, p. 9) Effacer l’historique sur demande — Suppression et export disponibles
+- **PERF-01** (N, p. 9) Lecture — Tampons réutilisés, file bornée, pas de lectures concurrentes excessives sur HDD
+- **PERF-02** (N, p. 9) Mémoire — Moteur sous 512 Mio, hors aperçu et cache du système
+- **PERF-03** (N, p. 9) Débit — Analyse simple à 60 % au moins du débit séquentiel de référence, sur image saine de 32 Go
+- **PERF-04** (N, p. 9) Réactivité — Annulation en 3 s au plus, hors appel matériel bloqué ; progression en octets
+- **PERF-05** (N, p. 9) Robustesse — Déconnexion, coupure, disque plein et millions de candidats testés
+- **SEC-01** (N, p. 9) Données hostiles — Tout octet lu sur le support est considéré comme non fiable
+- **SEC-02** (N, p. 9) Privilèges — L’interface ne tourne jamais en administrateur
+- **SEC-03** (N, p. 9) Confidentialité — Aucune télémétrie, aucun envoi de données
+- **SEC-04** (N, p. 9) Publication — Paquets signés selon disponibilité, empreintes et inventaire des composants (SBOM)
+- **SEC-05** (N, p. 9) Code — unsafe limité aux adaptateurs système et relu
+- **SEC-06** (N, p. 9) Vulnérabilités — Accusé de réception visé sous 7 jours
+- **T01** (B, p. 13) Recette — 100 % des fichiers contigus du corpus simple sont récupérés à empreinte identique
+- **T02** (B, p. 13) Recette — L’empreinte de l’image source est inchangée après analyse
+- **T03** (B, p. 13) Recette — 100 % des exports vers le disque source sont bloqués
+- **T04** (B, p. 13) Recette — Une erreur injectée pendant l’effacement n’aboutit jamais à un succès
+- **T05** (B, p. 13) Recette — Une déconnexion ou une substitution de disque ne provoque aucune écriture sur le nouveau support
+- **T06** (B, p. 13) Recette — Aucun plantage sur le corpus de recette, y compris sur des données aléatoires
+- **T07** (B, p. 13) Recette — Aucune vulnérabilité critique connue n’est laissée sans traitement
+
+## Règles du Dossier d’analyse, p. 7–8
+- RG-01 Une source ouverte pour analyse l’est toujours en lecture seule SAFE-01
+- RG-02 La destination doit se trouver sur un disque physique différent de la source REC-06
+- RG-03 L’export est refusé si l’espace disponible est inférieur au besoin calculé REC-06
+- RG-04 Un chemin du type /dev/sdX n’identifie jamais un disque à lui seul V2, identité
+- RG-05 Après reconnexion, l’identité est contrôlée avant toute reprise T05
+- RG-06 Une signature seule ne valide pas un fichier ni une table de partitions REC-03
+- RG-07 Un fichier récupéré est validé, partiel, suspect ou non vérifiable REC-05
+- RG-08 Un fragment absent est signalé, jamais inventé REC-04
+- RG-09 Un volume inconnu n’est jamais déclaré corrompu sans preuve STO-11
+- RG-10 Une fonction inconnue du système de fichiers entraîne un refus expliqué V2, NTFS/EXT4
+- RG-11 Une image incomplète n’est jamais présentée comme une copie exacte IMG-02
+- RG-12 Le reformatage n’est possible qu’après une comparaison réussie MIG-03
+- RG-13 La sauvegarde n’est jamais supprimée automatiquement MIG-04
+- RG-14 Disque système, volume actif et destination en cours sont interdits d’effacement SAFE-02
+- RG-15 L’autorisation d’effacer vaut pour un seul plan, un seul support et une durée limitée V2, IPC
+- RG-16 Toute erreur d’effacement mène à échec ou indéterminé, jamais à succès SAFE-06
+- RG-17 Les fichiers récupérés ne sont jamais exécutés SEC-01
+- RG-18 Les heures sont enregistrées en UTC et affichées en heure locale FOR-01
+- RG-19 Les chemins sensibles sont masqués par défaut dans les journaux SEC-03

@@ -1,0 +1,30 @@
+{
+  "productName": "Monthe Recovery",
+  "version": "0.1.0",
+  "identifier": "com.monthenetwork.recovery",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Monthe Recovery",
+        "width": 1180,
+        "height": 800,
+        "minWidth": 580,
+        "minHeight": 500
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "icons/Monthe.ico",
+      "icons/Icone.png"
+    ]
+  }
+}
