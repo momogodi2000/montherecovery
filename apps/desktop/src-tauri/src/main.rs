@@ -24,6 +24,26 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Clone)]
+struct Unlocked {
+    disk: inventory::Disk,
+    source: Arc<monthe_reader::client::Remote<monthe_platform::channel::Channel>>,
+}
+impl BlockSource for Unlocked {
+    fn len(&self) -> u64 {
+        self.source.len()
+    }
+    fn sector_size(&self) -> u32 {
+        self.source.sector_size()
+    }
+    fn read_at(
+        &self,
+        offset: u64,
+        out: &mut [u8],
+    ) -> std::result::Result<(), recovery_core::block::BlockError> {
+        self.source.read_at(offset, out)
+    }
+}
+#[derive(Clone)]
 pub(crate) struct Source {
     input: String,
     name: String,
@@ -37,6 +57,7 @@ pub(crate) struct Migrating {
     plan: storage_manager::Plan,
 }
 pub(crate) struct Desktop {
+    unlocked: Mutex<Option<Unlocked>>,
     reads: Mutex<Store>,
     writes: Arc<Mutex<Store>>,
     config: PathBuf,
@@ -60,6 +81,9 @@ struct Request {
 #[serde(tag = "cmd", content = "params", rename_all = "snake_case")]
 enum Command {
     ListDevices,
+    Unlock {
+        disk: String,
+    },
     PickImage,
     Probe {
         disk: String,
@@ -130,31 +154,64 @@ enum Command {
     },
 }
 
-fn reader(input: &str) -> Result<(Box<dyn BlockSource + Send>, String)> {
-    if let Some(id) = input.strip_prefix("disk:") {
-        let d = inventory::list()
-            .map_err(|e| errors::code(&e))?
-            .into_iter()
-            .find(|v| v.id == id)
-            .ok_or("DEVICE_GONE")?;
-        let key = format!(
-            "{}|{:?}|{}|{}",
-            d.model, d.serial, d.bytes, d.physical_sector
-        );
-        Ok((
-            Box::new(inventory::DeviceSource::open(&d).map_err(|e| errors::code(&e))?),
-            key,
-        ))
-    } else {
-        let path = Path::new(input).canonicalize().map_err(|_| "DEVICE_GONE")?;
-        let key = path.to_string_lossy().to_string();
-        Ok((
-            Box::new(ImageSource::open(&path, 512).map_err(|e| errors::code(&e))?),
-            key,
-        ))
-    }
-}
 impl Desktop {
+    fn reader(&self, input: &str) -> Result<(Box<dyn BlockSource + Send>, String)> {
+        if let Some(id) = input.strip_prefix("disk:") {
+            let d = inventory::list()
+                .map_err(|e| errors::code(&e))?
+                .into_iter()
+                .find(|v| v.id == id)
+                .ok_or("DEVICE_GONE")?;
+            let key = format!(
+                "{}|{:?}|{}|{}",
+                d.model, d.serial, d.bytes, d.physical_sector
+            );
+            if let Some(active) = self
+                .unlocked
+                .lock()
+                .map_err(|_| "BUSY")?
+                .as_ref()
+                .filter(|a| a.disk.id == id)
+            {
+                if active.disk != d {
+                    return Err("IDENTITY_CHANGED");
+                }
+                return Ok((Box::new(active.clone()), key));
+            }
+            Ok((
+                Box::new(inventory::DeviceSource::open(&d).map_err(|e| errors::code(&e))?),
+                key,
+            ))
+        } else {
+            let path = Path::new(input).canonicalize().map_err(|_| "DEVICE_GONE")?;
+            let key = path.to_string_lossy().to_string();
+            Ok((
+                Box::new(ImageSource::open(&path, 512).map_err(|e| errors::code(&e))?),
+                key,
+            ))
+        }
+    }
+    fn unlock(&self, id: String) -> Result<Value> {
+        let expected = inventory::list()
+            .map_err(|_| "DEVICE_GONE")?
+            .into_iter()
+            .find(|d| d.id == id)
+            .ok_or("DEVICE_GONE")?;
+        let channel =
+            monthe_platform::channel::launch_reader().map_err(|_| "READER_UNAVAILABLE")?;
+        let mut client = monthe_reader::client::Client::new(channel);
+        let list = client.inventory().map_err(|_| "READER_UNAVAILABLE")?;
+        if !list.contains(&expected) {
+            return Err("IDENTITY_CHANGED");
+        }
+        let source = client.open(&expected).map_err(|_| "READER_UNAVAILABLE")?;
+        let active = Unlocked {
+            disk: expected,
+            source: Arc::new(source),
+        };
+        *self.unlocked.lock().map_err(|_| "BUSY")? = Some(active);
+        self.select(format!("disk:{id}"), format!("Disk {id}"))
+    }
     fn log(&self, code: &str, subject: Option<&str>) {
         // The journal must never make an operation fail.
         let _ = self.journal.record(code, subject);
@@ -163,7 +220,7 @@ impl Desktop {
         Settings::load(&self.config)
     }
     fn select(&self, input: String, name: String) -> Result<Value> {
-        let (src, key) = reader(&input)?;
+        let (src, key) = self.reader(&input)?;
         let fingerprint = evidence::fingerprint(&*src, &key)?;
         let diagnosis = diagnose(&*src).map_err(|e| errors::code(&e))?;
         let format = diagnosis
@@ -207,7 +264,7 @@ impl Desktop {
         prior: Option<i64>,
     ) -> Result<Value> {
         let source = self.selected(source_id)?;
-        let (src, key) = reader(&source.input)?;
+        let (src, key) = self.reader(&source.input)?;
         if source.fingerprint != evidence::fingerprint(&*src, &key)? {
             return Err("IDENTITY_CHANGED");
         }
@@ -268,6 +325,7 @@ impl Desktop {
     }
     fn process(&self, app: AppHandle, cmd: Command) -> Result<Value> {
         match cmd {
+            Command::Unlock { disk } => self.unlock(disk),
             Command::ListDevices => Ok(json!(inventory::list().map_err(|e| errors::code(&e))?)),
             Command::PickImage => {
                 let Some(file) = app.dialog().file().blocking_pick_file() else {
@@ -321,7 +379,7 @@ impl Desktop {
                 id,
             } => {
                 let source = self.selected(source_id)?;
-                let (src, key) = reader(&source.input)?;
+                let (src, key) = self.reader(&source.input)?;
                 let db = self.reads.lock().map_err(|_| "BUSY")?;
                 db.checked(job_id, &*src, &key)?;
                 Ok(json!(db.preview_with_mode(
@@ -432,6 +490,7 @@ fn main() {
             let writes = Store::open(&db).map_err(std::io::Error::other)?;
             writes.interrupt().map_err(std::io::Error::other)?;
             app.manage(Desktop {
+                unlocked: Mutex::new(None),
                 reads: Mutex::new(Store::open(&db).map_err(std::io::Error::other)?),
                 writes: Arc::new(Mutex::new(writes)),
                 config,

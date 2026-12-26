@@ -254,9 +254,9 @@ function App() {
     setResume(j);
     if (j.state === "done") focus(j.id);
   }
-  async function pick(d?: Disk) {
+  async function pick(d?: Disk, unlock = false) {
     const s = await (d
-      ? rpc<Source>("probe", { disk: d.id })
+      ? rpc<Source>(unlock ? "unlock" : "probe", { disk: d.id })
       : rpc<Source | null>("pick_image"));
     if (s) {
       setSource(s);
@@ -340,12 +340,31 @@ function App() {
         <HardDrive />
         {t("Afficher les disques", "Show drives")}
       </button>
+      {disks.length > 0 && (
+        <p>
+          {t(
+            "Le déverrouillage demande une autorisation système (UAC ou polkit). Seul l’assistant de lecture reçoit cette autorisation. Il ne peut pas écrire sur le disque.",
+            "Unlocking prompts for system permission (UAC or polkit). Only the read assistant receives permission. It cannot write to the drive.",
+          )}
+        </p>
+      )}
       {disks.map((d) => (
-        <button className="disk" key={d.id} onClick={() => task(() => pick(d))}>
-          <HardDrive />
-          {d.model} · {d.bus} · {bytes(d.bytes)} · #{d.id}
-          <ChevronRight />
-        </button>
+        <div className="row" key={d.id}>
+          <button
+            className="disk"
+            key={d.id}
+            onClick={() => task(() => pick(d))}
+          >
+            <HardDrive />
+            {d.model} · {d.bus} · {bytes(d.bytes)} · #{d.id}
+            <ChevronRight />
+          </button>
+          <button onClick={() => task(() => pick(d, true))}>
+            <LockKeyhole />
+            {t("Déverrouiller le disque physique", "Unlock physical drive")} #
+            {d.id}
+          </button>
+        </div>
       ))}
     </div>
   );

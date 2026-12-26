@@ -108,6 +108,12 @@ pub fn guidance(code: &str) -> Guidance {
             "Arrêtez le support et consultez un spécialiste.",
             "Power off the drive and contact a specialist.",
         ),
+        "READER_UNAVAILABLE" => g(
+            "Assistant de lecture indisponible ou autorisation refusée.",
+            "Read assistant unavailable or permission denied.",
+            "Utilisez une image RAW ou vérifiez l’installation de l’assistant.",
+            "Use a RAW image or check the reader installation.",
+        ),
         "BUSY" => g(
             "Une opération est déjà en cours.",
             "An operation is already running.",

@@ -52,7 +52,16 @@ fn progress(app: &AppHandle, last: &mut Option<std::time::Instant>, done: u64, t
 impl Desktop {
     fn input(&self, source_id: u64) -> Result<(crate::Source, RecoverySource)> {
         let source = self.selected(source_id)?;
-        let input = RecoverySource::open(&source.input).map_err(|e| errors::code(&e))?;
+        let unlocked = self.unlocked.lock().map_err(|_| "BUSY")?.clone();
+        let input = match unlocked
+            .filter(|a| source.input.strip_prefix("disk:") == Some(a.disk.id.as_str()))
+        {
+            Some(active) => {
+                RecoverySource::from_verified_device(active.disk.clone(), Box::new(active))
+            }
+            None => RecoverySource::open(&source.input),
+        }
+        .map_err(|e| errors::code(&e))?;
         Ok((source, input))
     }
 

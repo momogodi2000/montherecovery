@@ -1846,13 +1846,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "monthe-ipc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "monthe-platform"
 version = "0.1.0"
 dependencies = [
  "libc",
  "serde",
+ "tempfile",
  "windows-sys 0.61.2",
  "wmi",
+]
+
+[[package]]
+name = "monthe-reader"
+version = "0.1.0"
+dependencies = [
+ "block-io",
+ "monthe-ipc",
+ "monthe-platform",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1862,6 +1882,7 @@ dependencies = [
  "evidence",
  "fs2",
  "monthe-platform",
+ "monthe-reader",
  "recovery-core",
  "sanitize",
  "serde",

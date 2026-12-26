@@ -10,9 +10,14 @@ windows-sys = {version="0.61", features=["Win32_Foundation","Win32_Security","Wi
 
 [target.'cfg(target_os="linux")'.dependencies]
 libc = "0.2"
+tempfile="3"
 
 [dependencies]
 serde.workspace=true
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
+
+
+[features]
+channel = ["windows-sys/Win32_Storage_FileSystem", "windows-sys/Win32_System_Pipes", "windows-sys/Win32_System_IO", "windows-sys/Win32_System_Registry", "windows-sys/Win32_UI_Shell", "windows-sys/Win32_UI_WindowsAndMessaging", "windows-sys/Win32_Security_Authorization", "windows-sys/Win32_Security_Cryptography"]

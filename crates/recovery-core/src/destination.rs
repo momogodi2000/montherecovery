@@ -104,6 +104,28 @@ impl RecoverySource {
             Ok(this)
         }
     }
+    /// Keep the same physical destination checks for an authenticated reader.
+    pub fn from_verified_device(
+        disk: inventory::Disk,
+        source: Box<dyn BlockSource>,
+    ) -> Result<Self> {
+        if !matches!(
+            disk.bus.to_ascii_lowercase().as_str(),
+            "usb" | "nvme" | "sata" | "ata" | "sd" | "mmc" | "sas"
+        ) {
+            return Err(invalid("UNKNOWN_DISK"));
+        }
+        if disk.bytes != source.len() || disk.sector != source.sector_size() {
+            return Err(invalid("IDENTITY_CHANGED"));
+        }
+        let this = Self {
+            disk: disk.id.clone(),
+            origin: Origin::Device(Box::new(disk)),
+            source,
+        };
+        this.confirm()?;
+        Ok(this)
+    }
     pub fn identity_key(&self) -> String {
         match &self.origin {
             Origin::Image(p) => format!("{}|{}", self.disk, p.display()),

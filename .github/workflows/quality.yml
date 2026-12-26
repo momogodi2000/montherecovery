@@ -21,6 +21,13 @@ jobs:
       - run: cargo check --workspace --locked
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - name: Read a new Linux loop device
+        if: runner.os == 'Linux'
+        run: bash fixtures/virtual_read.sh
+      - name: Read a new Windows VHD
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./fixtures/virtual_read.ps1
       - run: cargo build --release --locked
       - run: cargo clippy --workspace --all-targets --locked --features privileged-helper/device-write -- -D warnings
       - run: python -m pip install FATtools==1.1.23 hexdump==3.3 pypdf==6.21.4

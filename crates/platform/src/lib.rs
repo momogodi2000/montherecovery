@@ -87,3 +87,10 @@ pub use windows_inventory::inventory;
 mod linux_inventory;
 #[cfg(target_os = "linux")]
 pub use linux_inventory::inventory;
+
+#[cfg(all(feature = "channel", target_os = "linux"))]
+#[path = "linux_channel.rs"]
+pub mod channel;
+#[cfg(all(feature = "channel", windows))]
+#[path = "windows_channel.rs"]
+pub mod channel;

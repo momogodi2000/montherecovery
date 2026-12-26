@@ -107,11 +107,13 @@ Done when: measure.py shows each target of §2 met or explains why, before/after
 WP2 implementation details are in [PERFORMANCE.md](../technical/PERFORMANCE.md). Windows uses native Storage WMI queries to preserve the reference identity and hazard flags. Scan progress has a final completion notification. Recheck rate limits and hidden-window behavior before closing the last item.
 
 WP3. IPC and elevated read assistant
-[ ] crates/ipc: length-prefixed JSON, {v, seq, cmd, params}, maximum frame size (requests 4 KiB, data replies 1 MiB + header), monotonically increasing seq (replay), timeouts, deny_unknown_fields, typed errors.
-[ ] Transport in crates/platform: Windows named pipe with random name, DACL limited to the launching user, client process id and image path verified; Linux Unix socket mode 0600 with SO_PEERCRED. Elevation by runas / pkexec. Exit when the parent disconnects or after idle timeout.
-[ ] New binary monthe-reader: only inventory, open{id, expected identity}, read{offset, len ≤ 1 MiB}, close. No paths, no commands, no writes. Reuse DeviceSource.
+[x] crates/ipc: length-prefixed JSON, {v, seq, cmd, params}, maximum frame size (requests 4 KiB, data replies 1 MiB + header), monotonically increasing seq (replay), timeouts, deny_unknown_fields, typed errors.
+[x] Transport in crates/platform: Windows named pipe with random name, DACL limited to the launching user, client process id and image path verified; Linux Unix socket mode 0600 with SO_PEERCRED. Elevation by runas / pkexec. Exit when the parent disconnects or after idle timeout.
+[x] New binary monthe-reader: only inventory, open{id, expected identity}, read{offset, len ≤ 1 MiB}, close. No paths, no commands, no writes. Reuse DeviceSource.
 [ ] Client implements BlockSource, wrapped by CachedSource, so diagnosis, scan, export and imaging are unchanged. UI: "Unlock physical drives" button that explains the UAC prompt.
 Tests: malformed, oversized, replayed, unknown command, wrong peer, timeout, out-of-bounds read, identity change. Virtual disk read test in CI (Windows VHD with admin, Linux loop device).
+[Reader design and test boundaries](../security/READER.md). Elevation on installed binaries awaits WP7. The quick scan uses the per-operation cache. Other operations read directly through the authenticated source.
+
 WP4. Write assistant channel and logical formatting (EFF-01)
 [ ] monthe-eraser moves to crates/ipc; reuse Session, single-use token and sanitize::engine::refusals. Reader and writer stay separate binaries.
 [ ] format{target, filesystem, label}: allow-list FAT32, exFAT, NTFS (Windows), ext4 (Linux); OS formatter called by absolute path with fixed argument list, no shell; label validated; refuse system, mounted-in-use, read-only, ambiguous identity; typed phrase FORMATER <label>; identity re-read just before; journal entry; progress as reported by the tool (indeterminate if none).

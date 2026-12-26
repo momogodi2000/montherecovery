@@ -10,7 +10,8 @@ license = "GPL-3.0-or-later"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-monthe-platform = { path = "../../../crates/platform" }
+monthe-platform = { path = "../../../crates/platform", features = ["channel"] }
+monthe-reader = { path = "../../../crates/reader" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 recovery-core = { path = "../../../crates/recovery-core" }
