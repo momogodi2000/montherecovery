@@ -84,7 +84,7 @@ fn interrupted_checkpoint_replay_is_idempotent() {
 fn free_space_only_reads_an_unknown_medium_entirely() {
     let dir = tempfile::tempdir().unwrap();
     let disk = fixture();
-    let store = Store::open(&dir.path().join("sessions.db")).unwrap();
+    let mut store = Store::open(&dir.path().join("sessions.db")).unwrap();
     let id = store.create(&disk, "k", "deep").unwrap();
     store.restrict(id, &["free".into(), "pdf".into()]).unwrap();
     store
