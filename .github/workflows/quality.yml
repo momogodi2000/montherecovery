@@ -28,6 +28,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./fixtures/virtual_read.ps1
+      - name: Format a new Windows VHD
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./fixtures/virtual_format.ps1
       - name: Install laboratory image formatters
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y exfatprogs dosfstools e2fsprogs

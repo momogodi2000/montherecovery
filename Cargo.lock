@@ -600,6 +600,7 @@ dependencies = [
  "block-io",
  "libc",
  "monthe-ipc",
+ "monthe-platform",
  "sanitize",
  "serde",
  "serde_json",

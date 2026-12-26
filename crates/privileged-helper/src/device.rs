@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Physical drives. Compiled only with `device-write`; NOT validated on real hardware.
-use crate::{Backend, Opened};
-use block_io::{
-    inventory::{self, Disk},
-    BlockSource,
+use crate::{
+    disk::{ambiguous, find, identify},
+    Backend, Opened,
 };
+use block_io::inventory::Disk;
 use sanitize::{
     engine::{Hazards, Target},
     Identity,
@@ -16,50 +16,6 @@ use std::{
 };
 
 pub struct Devices;
-
-fn find(id: &str) -> Result<(Disk, Vec<Disk>)> {
-    let all = inventory::list().map_err(|_| Error::other("inventory"))?;
-    let disk = all
-        .iter()
-        .find(|d| d.id == id)
-        .cloned()
-        .ok_or_else(|| Error::other("gone"))?;
-    Ok((disk, all))
-}
-
-fn identify(disk: &Disk) -> Result<Identity> {
-    let source = inventory::DeviceSource::open(disk).map_err(|_| Error::other("open"))?;
-    let mut head = vec![0; disk.bytes.min(65536) as usize];
-    source
-        .read_at(0, &mut head)
-        .map_err(|_| Error::other("read"))?;
-    Ok(Identity {
-        model: disk.model.clone(),
-        serial: disk.serial.clone(),
-        size: disk.bytes,
-        sector: disk.sector,
-        physical_sector: disk.physical_sector,
-        metadata: format!("{:x}", Sha256::digest(&head)),
-    })
-}
-
-/// SAFE-02: two media that cannot be told apart block the operation (D3 p. 15).
-fn ambiguous(disk: &Disk, all: &[Disk]) -> bool {
-    disk.serial.as_deref().is_none_or(|s| s.trim().is_empty())
-        && all
-            .iter()
-            .filter(|d| d.model == disk.model && d.bytes == disk.bytes)
-            .count()
-            > 1
-        || disk.serial.as_deref().is_some_and(|s| {
-            all.iter()
-                .filter(|d| {
-                    d.serial.as_deref() == Some(s) && d.model == disk.model && d.bytes == disk.bytes
-                })
-                .count()
-                > 1
-        })
-}
 
 /// Direct I/O needs sector-aligned memory; over-allocate and slice.
 struct Aligned {

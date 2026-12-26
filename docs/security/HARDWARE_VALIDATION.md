@@ -1,8 +1,10 @@
 # Independent validation · draft protocol
 
 Status is unapproved. No physical formatting, overwrite, unplug or USB test
-has been performed by this work. Both physical features must remain absent
-from distributable builds. The current evidence covers synthetic files.
+has been performed by this work. Real erasure must remain absent from
+distributable builds. Formatting of removable media is shipped on the owner's
+decision of 26 December 2026, ahead of this protocol; it was exercised on a
+virtual disk and a loop device only. The current evidence covers synthetic files.
 
 ## Scope and stop conditions
 

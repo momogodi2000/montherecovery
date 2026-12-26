@@ -145,6 +145,14 @@ enum Command {
     Smart {
         disk: String,
     },
+    FormatOptions,
+    FormatDrive {
+        disk: String,
+        filesystem: privileged_helper::format::Filesystem,
+        label: String,
+        expect: privileged_helper::format::Expected,
+        phrase: String,
+    },
     SupportBundle,
     Image {
         source_id: u64,
@@ -259,6 +267,64 @@ impl Desktop {
             .health(&expected)
             .map_err(|_| "READER_UNAVAILABLE")?;
         Ok(json!(report))
+    }
+    /// Which removable media can be formatted here, and why the others cannot.
+    fn format_options(&self) -> Result<Value> {
+        let disks = inventory::list().map_err(|e| errors::code(&e))?;
+        let program = std::env::current_exe().map_err(|_| "DISK_IN_USE")?;
+        Ok(disks
+            .iter()
+            .filter_map(|d| {
+                let refusal = privileged_helper::removable::refusal(d, &disks, &program);
+                // Fixed disks are not offered at all.
+                (refusal != Some("NOT_REMOVABLE")).then(|| {
+                    let help = refusal.map(errors::guidance);
+                    json!({"disk": d.id, "model": d.model, "serial": d.serial, "bytes": d.bytes,
+                        "refusal": refusal, "help": help,
+                        "filesystems": if cfg!(windows) { ["exfat", "fat32", "ntfs"] } else { ["exfat", "fat32", "ext4"] }})
+                })
+            })
+            .collect::<Vec<_>>()
+            .into())
+    }
+    fn format_drive(
+        &self,
+        id: String,
+        filesystem: privileged_helper::format::Filesystem,
+        label: String,
+        expect: privileged_helper::format::Expected,
+        phrase: String,
+    ) -> Result<Value> {
+        // Never while a scan, an export or an image is running.
+        let _writes = self.writes.try_lock().map_err(|_| "BUSY")?;
+        if !self.controls.lock().map_err(|_| "BUSY")?.is_empty() {
+            return Err("BUSY");
+        }
+        // Release our own read handle on that medium.
+        let mut unlocked = self.unlocked.lock().map_err(|_| "BUSY")?;
+        if unlocked.as_ref().is_some_and(|u| u.disk.id == id) {
+            *unlocked = None;
+        }
+        let mut channel = monthe_platform::channel::launch_formatter().map_err(|e| {
+            NATIVE.set(e.raw_os_error());
+            match launch_code(&e) {
+                "READER_NOT_INSTALLED" => "FORMATTER_NOT_INSTALLED",
+                "ELEVATION_REFUSED" => "ELEVATION_REFUSED",
+                _ => "FORMAT_FAILED",
+            }
+        })?;
+        let _awake = keep_awake(self.settings()?.eviter_veille);
+        privileged_helper::removable::request(
+            &mut channel,
+            &id,
+            filesystem,
+            &label,
+            expect,
+            &phrase,
+        )
+        .map_err(|code| format_code(&code))?;
+        self.log("FORMATTED", None);
+        Ok(Value::Null)
     }
     fn log(&self, code: &str, subject: Option<&str>) {
         // The journal must never make an operation fail.
@@ -461,6 +527,14 @@ impl Desktop {
             Command::VerifyExport => self.verify_export(&app),
             Command::DiskHealth { disk } => Ok(json!(monthe_platform::health(&disk))),
             Command::Smart { disk } => self.smart(disk),
+            Command::FormatOptions => self.format_options(),
+            Command::FormatDrive {
+                disk,
+                filesystem,
+                label,
+                expect,
+                phrase,
+            } => self.format_drive(disk, filesystem, label, expect, phrase),
             Command::SupportBundle => self.support_bundle(&app),
             Command::Image { source_id, resume } => self.image(&app, source_id, resume),
             Command::Cancel => {
@@ -527,6 +601,30 @@ fn launch_code(error: &std::io::Error) -> &'static str {
         _ if cfg!(windows) && error.raw_os_error() == Some(1223) => "ELEVATION_REFUSED",
         _ => "READER_UNAVAILABLE",
     }
+}
+
+/// The stable code for what the formatting assistant answered.
+fn format_code(code: &str) -> &'static str {
+    [
+        "NOT_REMOVABLE",
+        "SYSTEM_DISK",
+        "WRITE_PROTECTED",
+        "DISK_IN_USE",
+        "IDENTITY_AMBIGUOUS",
+        "IDENTITY_CHANGED",
+        "NO_DRIVE_LETTER",
+        "SEVERAL_VOLUMES",
+        "VOLUME_MOUNTED",
+        "FAT32_TOO_LARGE",
+        "UNSUPPORTED_FEATURE",
+        "PHRASE_MISMATCH",
+        "INVALID_LABEL",
+        "ACCESS_DENIED",
+        "DEVICE_GONE",
+    ]
+    .into_iter()
+    .find(|known| *known == code)
+    .unwrap_or("FORMAT_FAILED")
 }
 
 /// Holds sleep off while the value lives, unless the user turned that off.

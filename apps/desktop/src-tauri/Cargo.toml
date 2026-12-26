@@ -26,6 +26,8 @@ sha2 = "0.10"
 storage-manager = { path = "../../../crates/storage-manager" }
 sanitize = { path = "../../../crates/sanitize" }
 fs2 = "0.4.3"
+# Formatting of removable media only: the erasure feature stays off.
+privileged-helper = { path = "../../../crates/privileged-helper", features = ["device-format"] }
 
 [profile.dev]
 debug = 0

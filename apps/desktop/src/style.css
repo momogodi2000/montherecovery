@@ -627,6 +627,14 @@ dd {
 .smart {
   margin-top: 0.8rem;
 }
+button.danger:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.format .alert {
+  display: block;
+}
 /* Results: filters, files, details. */
 main:has(.panes) fieldset {
   max-width: none;

@@ -2,7 +2,7 @@
 
 Offline data recovery, drive diagnosis, imaging and migration for Windows and Linux. French and English interface.
 
-> **Status: 0.3.0, pre-release.** Unsigned packages, not validated on real hardware, no independent security or legal review. Real erasure and formatting are disabled.
+> **Status: 0.3.0, pre-release.** Unsigned packages, not validated on real hardware, no independent security or legal review. Real erasure is disabled. Real formatting is limited to removable media and has not been tried on a physical drive.
 
 *En bref : logiciel libre de récupération de données, hors ligne et sans compte. Documentation en français : [manuel](docs/USER_GUIDE.fr.md), [installation Windows](docs/installation/windows.fr.md), [Linux](docs/installation/linux.fr.md).*
 
@@ -22,7 +22,8 @@ Get files back from a damaged or emptied medium without making things worse: sou
 | Migration (backup, you reformat, restore) | implemented |
 | Physical drives through a read-only assistant | implemented; UAC/polkit flow not tested interactively |
 | Drive health from the system | Windows only, best effort |
-| Erasure and formatting | **simulation only** |
+| Erasure | **simulation only** |
+| Formatting of removable media (USB, SD) | implemented; tried on virtual disks only, never on a physical drive |
 | Free-space-only deep scan (FAT32, exFAT, NTFS, EXT4) | implemented |
 | RAID, macOS, mobile devices | not available |
 

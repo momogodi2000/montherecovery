@@ -57,7 +57,10 @@ Recherchez par nom ; filtrez par état, type et, après une analyse rapide, doss
 
 La sauvegarde n’est jamais supprimée. Droits, propriétaires, liens, flux alternatifs et dossiers vides ne sont pas conservés.
 
-## Effacement et formatage
+## Formater un support amovible
+Dans **Gérer un support**, choisissez la clé USB, le disque USB ou la carte SD, le système de fichiers et un nom de volume, recopiez la phrase affichée, confirmez une seconde fois puis acceptez la fenêtre d’autorisation du système. **Tous les fichiers du support sont perdus.** Récupérez d’abord ce qui compte. Sont refusés : les disques internes, le disque système, les supports protégés en écriture et, sous Windows, les supports à plusieurs volumes ou sans lettre ; sous Linux, le volume doit d’abord être démonté. Cette fonction n’a pas encore été validée sur du matériel réel. Formater n’est pas effacer de façon sûre.
+
+## Effacement
 Seules des **simulations** sont proposées : aucun octet n’est modifié. Ne comptez pas sur cette application avant de céder un disque.
 
 ## Sessions, rapports et historique

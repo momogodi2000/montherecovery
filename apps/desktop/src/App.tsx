@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
 import { DiagnosisPanel } from "./Diagnosis";
-import { Format } from "./Format";
+import { FormatDrive } from "./FormatDrive";
 import { ErrorPanel } from "./ErrorPanel";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
@@ -667,6 +667,18 @@ function App() {
               />
             </>
           )}
+          {page === "manage" && !source && (
+            <FormatDrive
+              disks={disks}
+              t={t}
+              en={en}
+              bytes={bytes}
+              busy={busy}
+              task={task}
+              notify={notify}
+              reload={scanDrives}
+            />
+          )}
           {workspace && !current && (
             <>
               <p>
@@ -708,7 +720,6 @@ function App() {
                   </p>
                   {page === "erase" ? (
                     <>
-                      <Format key={source.id} source={source} t={t} en={en} />
                       <Erase source={source} t={t} en={en} />
                     </>
                   ) : (

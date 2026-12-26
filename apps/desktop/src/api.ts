@@ -49,6 +49,15 @@ export type Smart = {
   reallocated_sectors: number | null;
   pending_sectors: number | null;
 };
+export type FormatOption = {
+  disk: string;
+  model: string;
+  serial: string | null;
+  bytes: number;
+  refusal: string | null;
+  help: Record<string, string> | null;
+  filesystems: string[];
+};
 export type ErasePlan = {
   method: string;
   limits: string[];

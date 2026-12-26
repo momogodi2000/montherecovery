@@ -11,7 +11,8 @@ names, labels, previous sessions and renderer inputs as untrusted.
 
 * The standard-user WebView sends typed requests to the Rust engine. Native dialogs own path selection. The engine must recheck all IDs and states.
 * The engine reads images locally. A future elevated reader may return bounded bytes for an enumerated disk. Its token and handles must stay inside that process.
-* A distinct writer owns destructive capabilities. Release builds exclude real formatting and erasure. The current stdin helper is for simulation and lab images only.
+* Release builds exclude real erasure. The stdin helper `monthe-eraser` is for simulation and lab images only.
+* `monthe-formatter` is elevated on demand over the same verified local channel as the reader. It accepts only the format, confirmation and execution requests, and itself refuses anything that is not a removable, writable, unambiguous medium without the system or the program on it; the identity the person confirmed is compared again just before writing. It calls the system formatter by absolute path with a fixed argument list. Residual risks: a USB hard disk full of data counts as removable; a medium swapped between the last check and the formatter's own open of the drive letter is not detected.
 * A restricted worker decodes previews and returns a new thumbnail; see [PREVIEW.md](PREVIEW.md).
 * Local storage includes SQLite, sidecars, configuration, logs, receipts and reports. Export folders may be shared or removable.
 * CI produces artifacts. An installer with machine privileges must protect all executable paths and update them as one version.

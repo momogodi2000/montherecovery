@@ -18,7 +18,7 @@ Voir [PREVIEW.md](PREVIEW.md). Sous Windows, le processus peut encore lire les f
 Voir la [politique de confidentialité](../legal/privacy.fr.md). Les journaux contiennent l’heure, un code d’événement et un sujet masqué. Ce sont des fichiers non signés : utiles au diagnostic, ils ne sont pas des preuves.
 
 ## Opérations destructrices
-L’effacement et le formatage réels ne sont pas compilés dans les paquets publiés. Leur activation exigerait le [protocole de validation matérielle](HARDWARE_VALIDATION.md) et une revue indépendante.
+L’effacement réel n’est pas compilé dans les paquets publiés. Le formatage l’est pour les seuls supports amovibles, par un assistant élevé séparé sans aucun code d’effacement, sur décision du propriétaire du 26 décembre 2026, avant validation matérielle. Activer l’effacement exigerait le [protocole de validation matérielle](HARDWARE_VALIDATION.md) et une revue indépendante.
 
 ## Limites actuelles
 Pas d’audit indépendant ; paquets non signés ; logiciel malveillant du même compte partiellement couvert ; historique non chiffré ; pas de campagne de fuzzing dédiée. Voir le [modèle de menaces](THREAT_MODEL.md). Signalez une faille comme indiqué dans [SECURITY.md](../../SECURITY.md).

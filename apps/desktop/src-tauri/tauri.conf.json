@@ -31,8 +31,10 @@
     "linux": {
       "deb": {
         "depends": ["pkexec | policykit-1"],
+        "recommends": ["dosfstools", "exfatprogs", "e2fsprogs"],
         "files": {
           "/usr/lib/monthe-recovery/monthe-reader": "target/release/monthe-reader",
+          "/usr/lib/monthe-recovery/monthe-formatter": "target/release/monthe-formatter",
           "/usr/share/polkit-1/actions/com.monthenetwork.recovery.policy": "../../../installer/linux/com.monthenetwork.recovery.policy",
           "/usr/share/doc/monthe-recovery/copyright": "../../../LICENSE"
         }

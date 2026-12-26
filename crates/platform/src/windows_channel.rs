@@ -104,7 +104,12 @@ fn require_peer(pipe: &File, server: bool, pid: u32, expected: &Path) -> Result<
     )
 }
 
-pub struct Channel(File);
+/// How long to wait for the other side's next bytes, in seconds.
+const READ_WAIT: u64 = 60;
+/// A file system on a large medium can take minutes to write.
+const FORMAT_WAIT: u64 = 900;
+
+pub struct Channel(File, u64);
 fn retry(timeout: u64, mut operation: impl FnMut() -> Result<usize>) -> Result<usize> {
     let limit = Instant::now() + Duration::from_secs(timeout);
     loop {
@@ -124,7 +129,8 @@ impl Read for Channel {
         if buf.is_empty() {
             return Ok(0);
         }
-        retry(60, || self.0.read(buf))
+        let wait = self.1;
+        retry(wait, || self.0.read(buf))
     }
 }
 impl Write for Channel {
@@ -214,13 +220,22 @@ fn elevate(path: &Path, token: &str) -> Result<u32> {
 /// `Unsupported`: this copy is not the installed one, or the assistant is missing.
 /// A refused UAC window keeps its native code (1223).
 pub fn launch_reader() -> Result<Channel> {
+    launch("monthe-reader.exe", READ_WAIT)
+}
+
+/// The assistant that writes a file system on a removable medium.
+pub fn launch_formatter() -> Result<Channel> {
+    launch("monthe-formatter.exe", FORMAT_WAIT)
+}
+
+fn launch(name: &str, wait: u64) -> Result<Channel> {
     let absent = |_| Error::from(ErrorKind::Unsupported);
     require_path(
         &std::env::current_exe()?,
         &installed("monthe-recovery.exe")?,
     )
     .map_err(absent)?;
-    let helper = installed("monthe-reader.exe")?;
+    let helper = installed(name)?;
     if !helper.is_file() {
         return Err(ErrorKind::Unsupported.into());
     }
@@ -262,13 +277,21 @@ pub fn launch_reader() -> Result<Channel> {
         std::thread::sleep(Duration::from_millis(30));
     }
     require_peer(&pipe, true, pid, &helper)?;
-    Ok(Channel(pipe))
+    Ok(Channel(pipe, wait))
 }
 
 pub fn connect_reader() -> Result<Channel> {
-    require_path(&std::env::current_exe()?, &installed("monthe-reader.exe")?)?;
+    connect("monthe-reader.exe")
+}
+
+pub fn connect_formatter() -> Result<Channel> {
+    connect("monthe-formatter.exe")
+}
+
+fn connect(name: &str) -> Result<Channel> {
+    require_path(&std::env::current_exe()?, &installed(name)?)?;
     let mut args = std::env::args().skip(1);
-    let name = pipe_name(&args.next().ok_or_else(denied)?)?;
+    let pipe = pipe_name(&args.next().ok_or_else(denied)?)?;
     let pid = args
         .next()
         .and_then(|s| s.parse().ok())
@@ -280,14 +303,14 @@ pub fn connect_reader() -> Result<Channel> {
         .read(true)
         .write(true)
         .custom_flags(SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION)
-        .open(name)?;
+        .open(pipe)?;
     require_peer(&pipe, false, pid, &installed("monthe-recovery.exe")?)?;
     let mode = PIPE_NOWAIT;
     // SAFETY: mode is a live DWORD, the other optional input pointers are null.
     if unsafe { SetNamedPipeHandleState(pipe.as_raw_handle(), &mode, null(), null()) } == 0 {
         return Err(Error::last_os_error());
     }
-    Ok(Channel(pipe))
+    Ok(Channel(pipe, READ_WAIT))
 }
 
 #[test]
@@ -314,8 +337,8 @@ fn pipe_checks_both_peers_and_rejects_substitution() {
     require_peer(&client, false, pid, &exe).unwrap();
     assert!(require_peer(&server, true, 0, &exe).is_err());
     assert!(require_peer(&server, true, pid, Path::new("other")).is_err());
-    let mut server = Channel(server);
-    let mut client = Channel(client);
+    let mut server = Channel(server, READ_WAIT);
+    let mut client = Channel(client, READ_WAIT);
     server.write_all(b"test").unwrap();
     let mut data = [0; 4];
     client.read_exact(&mut data).unwrap();

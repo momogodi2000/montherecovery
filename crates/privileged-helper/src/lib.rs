@@ -3,8 +3,12 @@
 //! a single-use, short-lived token; identity read again after the lock.
 #[cfg(feature = "device-write")]
 pub mod device;
+#[cfg(any(feature = "device-format", feature = "device-write"))]
+mod disk;
 pub mod format;
 pub mod image;
+#[cfg(feature = "device-format")]
+pub mod removable;
 
 use sanitize::{
     engine::{execute, refusals, Hazards, Outcome, Target, Verification, LIMITS, METHOD},
@@ -62,6 +66,14 @@ pub struct Opened {
 pub trait Backend {
     /// `name` is interpreted by the backend; it is never passed to a shell.
     fn open(&mut self, name: &str) -> Result<Opened, &'static str>;
+    /// Whether [`Backend::format`] writes. Everywhere else formatting is simulated.
+    fn formats(&self) -> bool {
+        false
+    }
+    /// Called only after the confirmation, the token and a second identity check.
+    fn format(&mut self, _request: &format::Format) -> Result<(), &'static str> {
+        Err("DEVICE_FORMAT_DISABLED")
+    }
 }
 
 struct Formatting {
@@ -140,7 +152,7 @@ impl<B: Backend> Session<B> {
                 self.formatting = None;
                 let opened = request.check(&mut self.backend)?;
                 self.next = self.next.checked_add(1).ok_or("BAD_REQUEST")?;
-                let data = json!({"plan_id":self.next,"identity":opened.identity,"phrase":request.phrase(),"filesystem":request.filesystem,"simulation":!writes_format(&request, opened.writable),"secure_erasure":false});
+                let data = json!({"plan_id":self.next,"identity":opened.identity,"phrase":request.phrase(),"filesystem":request.filesystem,"simulation":!writes_format(self.backend.formats(), &request, opened.writable),"secure_erasure":false});
                 self.formatting = Some(Formatting {
                     id: self.next,
                     request,
@@ -223,19 +235,10 @@ impl<B: Backend> Session<B> {
                     {
                         return Err("IDENTITY_CHANGED");
                     }
-                    if writes_format(&plan.request, current.writable) {
+                    if writes_format(self.backend.formats(), &plan.request, current.writable) {
                         // The formatter opens the device itself: ours must be closed.
                         drop(current);
-                        #[cfg(all(
-                            feature = "device-format",
-                            feature = "device-write",
-                            target_os = "linux"
-                        ))]
-                        format::format_block_device(
-                            plan.request.target.trim_start_matches("disk:"),
-                            plan.request.filesystem,
-                            &plan.request.label,
-                        )?;
+                        self.backend.format(&plan.request)?;
                         return Ok(
                             json!({"simulation":false,"event":"FORMATTED","secure_erasure":false}),
                         );
@@ -274,15 +277,9 @@ impl<B: Backend> Session<B> {
     }
 }
 
-/// Real formatting needs both compile-time switches, Linux and a physical target.
-/// Everything else, including every released package, is a simulation.
-fn writes_format(request: &format::Format, writable: bool) -> bool {
-    cfg!(all(
-        feature = "device-format",
-        feature = "device-write",
-        target_os = "linux"
-    )) && writable
-        && request.target.starts_with("disk:")
+/// Real formatting needs a backend that formats, a writable target and a physical drive.
+fn writes_format(formats: bool, request: &format::Format, writable: bool) -> bool {
+    formats && writable && request.target.starts_with("disk:")
 }
 
 #[derive(Serialize)]

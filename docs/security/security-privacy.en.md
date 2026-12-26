@@ -18,7 +18,7 @@ See [PREVIEW.md](PREVIEW.md). On Windows the worker can still read the user's fi
 See the [privacy policy](../legal/privacy.en.md). Logs hold time, event code and a masked subject. They are plain files without signature: they help diagnosis, they are not evidence.
 
 ## Destructive operations
-Real erasure and real formatting are compiled out of released packages. Activation would require the [hardware validation protocol](HARDWARE_VALIDATION.md) and an independent review.
+Real erasure is compiled out of released packages. Formatting is compiled in for removable media only, through a separate elevated assistant that holds no erasure code, on the owner's decision of 26 December 2026, before physical validation. Activating erasure would require the [hardware validation protocol](HARDWARE_VALIDATION.md) and an independent review.
 
 ## Current limits
 No independent audit; unsigned packages; same-user malware only partly covered; history not encrypted; parsers not fuzzed by a dedicated campaign. See the [threat model](THREAT_MODEL.md). Report flaws as described in [SECURITY.md](../../SECURITY.md).

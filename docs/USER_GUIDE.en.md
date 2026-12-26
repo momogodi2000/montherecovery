@@ -57,7 +57,10 @@ Search by name; filter by status, type and, after a quick scan, folder; sort by 
 
 The backup is never deleted. Permissions, owners, links, alternate streams and empty folders are not preserved.
 
-## Erasure and formatting
+## Formatting a removable drive
+In **Manage storage**, choose the USB key, USB disk or SD card, the file system and a volume name, type the phrase shown, then confirm a second time and accept the system permission window. **Every file on the drive is lost.** Recover what matters first. Internal disks, the system disk, write-protected media and, on Windows, drives with several volumes or no letter are refused; on Linux the volume must be unmounted first. This has not yet been validated on real hardware. Formatting is not secure erasure.
+
+## Erasure
 Only **simulations** are offered: no byte is changed. Do not rely on this application before giving a drive away.
 
 ## Sessions, reports and history

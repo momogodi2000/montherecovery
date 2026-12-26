@@ -35,6 +35,17 @@ pub fn standard_account() -> bool {
     unsafe { libc::geteuid() != 0 }
 }
 
+/// Where the operating system keeps its own tools, asked to the system itself.
+#[cfg(windows)]
+pub fn system_directory() -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
+    let mut buffer = [0u16; 260];
+    // SAFETY: the buffer is writable for the length given.
+    let n = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
+    (n > 0 && n < buffer.len()).then(|| std::ffi::OsString::from_wide(&buffer[..n]).into())
+}
+
 /// What the operating system reports: "healthy", "warning", "failing" or "unknown".
 /// Linux gives no SMART verdict to an ordinary account, so it is always "unknown" there.
 #[cfg(windows)]

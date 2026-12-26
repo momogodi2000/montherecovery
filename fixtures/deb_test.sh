@@ -7,12 +7,14 @@ deb=$(realpath "$1")
 sudo apt-get install -y "$deb" xvfb
 package=$(dpkg-deb -f "$deb" Package)
 for file in /usr/bin/monthe-recovery /usr/bin/monthe-preview \
-  /usr/lib/monthe-recovery/monthe-reader \
+  /usr/lib/monthe-recovery/monthe-reader /usr/lib/monthe-recovery/monthe-formatter \
   /usr/share/polkit-1/actions/com.monthenetwork.recovery.policy; do
   test -f "$file"
   test "$(stat -c %u "$file")" = 0
 done
 test -x /usr/lib/monthe-recovery/monthe-reader
+test -x /usr/lib/monthe-recovery/monthe-formatter
+if /usr/lib/monthe-recovery/monthe-formatter /tmp/nothing 1; then exit 1; fi
 # The reader refuses to serve an unprivileged caller.
 if /usr/lib/monthe-recovery/monthe-reader /tmp/nothing 1; then exit 1; fi
 # The application must still be running when the timeout ends it.

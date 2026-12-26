@@ -16,8 +16,11 @@ use std::{
 };
 
 const READER: &str = "/usr/lib/monthe-recovery/monthe-reader";
+const FORMATTER: &str = "/usr/lib/monthe-recovery/monthe-formatter";
 const DESKTOP: &str = "/usr/bin/monthe-recovery";
 const IDLE: Duration = Duration::from_secs(60);
+/// A file system on a large medium can take minutes to write.
+const FORMAT_WAIT: Duration = Duration::from_secs(900);
 pub type Channel = UnixStream;
 
 fn denied() -> Error {
@@ -71,9 +74,20 @@ fn verify(stream: &UnixStream, pid: u32, uid: u32) -> Result<()> {
 /// `Unsupported`: this copy is not the packaged one, or the assistant is missing.
 /// `Interrupted`: polkit was dismissed or refused.
 pub fn launch_reader() -> Result<Channel> {
+    launch(READER)
+}
+
+/// The assistant that writes a file system on a removable medium.
+pub fn launch_formatter() -> Result<Channel> {
+    let channel = launch(FORMATTER)?;
+    channel.set_read_timeout(Some(FORMAT_WAIT))?;
+    Ok(channel)
+}
+
+fn launch(helper: &str) -> Result<Channel> {
     let absent = |_| Error::from(ErrorKind::Unsupported);
     check_binary(&std::env::current_exe()?, DESKTOP).map_err(absent)?;
-    check_binary(Path::new(READER), READER).map_err(absent)?;
+    check_binary(Path::new(helper), helper).map_err(absent)?;
     // SAFETY: geteuid returns a scalar without dereferencing caller memory.
     let uid = unsafe { libc::geteuid() };
     let root = format!("/run/user/{uid}");
@@ -90,7 +104,7 @@ pub fn launch_reader() -> Result<Channel> {
     fs::set_permissions(&path, Permissions::from_mode(0o600))?;
     listener.set_nonblocking(true)?;
     let mut child = Command::new("/usr/bin/pkexec")
-        .arg(READER)
+        .arg(helper)
         .arg(&path)
         .arg(std::process::id().to_string())
         .stdin(Stdio::null())
@@ -124,11 +138,19 @@ pub fn launch_reader() -> Result<Channel> {
 }
 
 pub fn connect_reader() -> Result<Channel> {
+    connect(READER)
+}
+
+pub fn connect_formatter() -> Result<Channel> {
+    connect(FORMATTER)
+}
+
+fn connect(helper: &str) -> Result<Channel> {
     // SAFETY: geteuid has no arguments and returns the current effective uid.
     if unsafe { libc::geteuid() } != 0 {
         return Err(denied());
     }
-    check_binary(&std::env::current_exe()?, READER)?;
+    check_binary(&std::env::current_exe()?, helper)?;
     let uid: u32 = std::env::var("PKEXEC_UID")
         .map_err(|_| denied())?
         .parse()

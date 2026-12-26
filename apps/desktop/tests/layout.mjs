@@ -54,6 +54,27 @@ try {
               },
             ],
           };
+        if (cmd === "format_options")
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: [
+              {
+                disk: "1",
+                model: "SanDisk Ultra",
+                serial: "A1",
+                bytes: 62914560000,
+                refusal: null,
+                help: null,
+                filesystems: ["exfat", "fat32", "ntfs"],
+              },
+            ],
+          };
+        if (cmd === "format_drive") {
+          window.formatted = args.message.params;
+          return { v: 1, id, ok: true, data: null };
+        }
         if (cmd === "probe")
           return {
             v: 1,
@@ -322,14 +343,25 @@ try {
   await page.getByRole("textbox").fill("EFFACER linux.img");
   await confirm.click();
   await page.getByText(/no bytes erased/).waitFor();
-  await page.getByText("Logical formatting · disabled").click();
-  const panel = page
-    .locator("details")
-    .filter({ hasText: "Logical formatting" });
-  await panel.getByLabel(/Volume label/).fill("SAMPLE");
-  await panel.getByLabel(/Simulation phrase/).fill("FORMATER SAMPLE");
-  await panel.getByText(/No bytes written/).waitFor();
-  assert.equal(await button("Format · disabled").isDisabled(), true);
+  // Real formatting: pick the key, type the phrase, then confirm a second time.
+  await button("Manage storage").click();
+  await page.getByText("Format a removable drive").click();
+  await page.getByLabel("Drive to format").selectOption("1");
+  await page.getByLabel("Volume label").fill("sample");
+  const go = button("Format…");
+  assert.equal(await go.isDisabled(), true);
+  await page.getByLabel(/Type the phrase/).fill("FORMATER SAMPLE");
+  await go.click();
+  assert.equal(await page.evaluate(() => window.formatted), undefined);
+  await button("Yes, format this drive").click();
+  await page.getByText("Drive formatted.").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.formatted), {
+    disk: "1",
+    filesystem: "exfat",
+    label: "SAMPLE",
+    phrase: "FORMATER SAMPLE",
+    expect: { model: "SanDisk Ultra", serial: "A1", bytes: 62914560000 },
+  });
   // Deep scan limited to one family, then sort, select all and size the export.
   await page.getByRole("button", { name: "Recover", exact: true }).click();
   await button("Open RAW image").click();

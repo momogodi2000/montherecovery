@@ -14,10 +14,12 @@ block-io = { path = "../block-io", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+monthe-platform = { path = "../platform", features = ["channel"], optional = true }
 
 [features]
 default = []
-device-format = ["dep:tempfile"]
+# Real formatting, removable media only (removable.rs). No erasure code with it.
+device-format = ["dep:tempfile", "dep:block-io", "dep:monthe-platform"]
 # Physical drives. Off by default until the independent review (J4, ADR 08).
 device-write = ["dep:block-io"]
 

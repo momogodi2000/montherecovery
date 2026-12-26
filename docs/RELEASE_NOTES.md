@@ -23,7 +23,10 @@
 - Lower CPU and memory use; see docs/technical/PERFORMANCE.md.
 - Manuals and legal documents in French and English, with PDF editions.
 
-Not signed, not validated on real hardware. Real erasure and formatting are disabled.
+- Explorer with three resizable panes; drive facts and hot-plug detection; explained permission errors; detailed health on demand.
+- **Real formatting of removable media** (USB, SD card), with refusals and double confirmation.
+
+Not signed, not validated on real hardware. Real erasure is disabled; formatting has only been tried on virtual disks.
 
 - Assistant d’installation Windows et paquets Linux `.deb` / AppImage.
 - Assistant séparé en lecture seule pour les disques ; aperçu dans un processus restreint.
@@ -34,4 +37,7 @@ Not signed, not validated on real hardware. Real erasure and formatting are disa
 - Moins de processeur et de mémoire ; voir docs/technical/PERFORMANCE.md.
 - Manuels et documents juridiques en français et en anglais, avec éditions PDF.
 
-Non signé, non validé sur matériel réel. L’effacement et le formatage réels sont désactivés.
+- Explorateur à trois panneaux ; fiche support et branchement à chaud ; erreurs de droits expliquées ; santé détaillée à la demande.
+- **Formatage réel des supports amovibles** (USB, carte SD), avec refus et double confirmation.
+
+Non signé, non validé sur matériel réel. L’effacement réel est désactivé ; le formatage n’a été essayé que sur des disques virtuels.

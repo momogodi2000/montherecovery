@@ -18,6 +18,16 @@ pub struct Format {
     pub target: String,
     pub filesystem: Filesystem,
     pub label: String,
+    /// What the person saw when confirming. A different medium is refused.
+    #[serde(default)]
+    pub expect: Option<Expected>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Expected {
+    pub model: String,
+    pub serial: Option<String>,
+    pub bytes: u64,
 }
 impl Format {
     pub fn validate(&self) -> Result<(), &'static str> {
@@ -49,6 +59,13 @@ impl Format {
     pub fn check(&self, backend: &mut impl Backend) -> Result<Opened, &'static str> {
         self.validate()?;
         let opened = backend.open(&self.target)?;
+        if self.expect.as_ref().is_some_and(|e| {
+            e.model != opened.identity.model
+                || e.serial != opened.identity.serial
+                || e.bytes != opened.identity.size
+        }) {
+            return Err("IDENTITY_CHANGED");
+        }
         if let Some(code) = refusals(&opened.identity, &opened.hazards).first() {
             return Err(code);
         }
@@ -65,6 +82,7 @@ mod tests {
             target: "lab".into(),
             filesystem: Filesystem::Fat32,
             label: "SAFE_1".into(),
+            expect: None,
         };
         assert_eq!(req.phrase(), "FORMATER SAFE_1");
         req.validate().unwrap();
@@ -124,11 +142,7 @@ fn formatter(fs: Filesystem, label: &str) -> std::io::Result<std::process::Comma
 /// Writes a new file system on a whole Linux block device named by the inventory.
 /// The caller has already applied the refusals and re-read the identity. The
 /// formatter itself refuses a mounted device. NOT validated on real hardware.
-#[cfg(all(
-    feature = "device-format",
-    feature = "device-write",
-    target_os = "linux"
-))]
+#[cfg(all(feature = "device-format", target_os = "linux"))]
 pub(crate) fn format_block_device(
     id: &str,
     fs: Filesystem,
@@ -174,6 +188,7 @@ pub fn laboratory_format(
         filesystem: fs,
         label: label.into(),
         target: "synthetic".into(),
+        expect: None,
     };
     plan.validate()
         .map_err(|e| Error::new(ErrorKind::InvalidInput, e))?;

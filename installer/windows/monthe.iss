@@ -55,8 +55,8 @@ fr.SecurityTitle=Avis de sécurité
 en.SecurityTitle=Security notice
 fr.SecurityDescription=À lire avant d'installer
 en.SecurityDescription=Read before installing
-fr.SecurityText=• La lecture d'un disque physique peut demander une élévation de droits (UAC).%n%n• Identifiez soigneusement vos supports.%n%n• N'écrivez pas sur le support à récupérer : exportez vers un autre disque physique.%n%n• Un fichier récupéré peut être malveillant.%n%n• Le formatage et l'effacement détruisent les données. Dans cette version, l'effacement réel et le formatage réel sont désactivés : seules des simulations sont proposées.%n%n• Ce logiciel n'a pas fait l'objet d'un audit de sécurité indépendant et l'installateur n'est pas signé.
-en.SecurityText=• Reading a physical disk may require elevated rights (UAC).%n%n• Identify your drives carefully.%n%n• Do not write to the media you want to recover: export to another physical disk.%n%n• A recovered file may be malicious.%n%n• Formatting and erasure destroy data. In this version real erasure and real formatting are disabled: only simulations are offered.%n%n• This software has not had an independent security review and the installer is not signed.
+fr.SecurityText=• La lecture d'un disque physique peut demander une élévation de droits (UAC).%n%n• Identifiez soigneusement vos supports.%n%n• N'écrivez pas sur le support à récupérer : exportez vers un autre disque physique.%n%n• Un fichier récupéré peut être malveillant.%n%n• Le formatage et l'effacement détruisent les données. L'effacement réel est désactivé (simulations seulement). Le formatage est réel pour les supports amovibles (USB, carte SD) : leurs fichiers sont perdus. Il n'a pas encore été validé sur du matériel réel.%n%n• Ce logiciel n'a pas fait l'objet d'un audit de sécurité indépendant et l'installateur n'est pas signé.
+en.SecurityText=• Reading a physical disk may require elevated rights (UAC).%n%n• Identify your drives carefully.%n%n• Do not write to the media you want to recover: export to another physical disk.%n%n• A recovered file may be malicious.%n%n• Formatting and erasure destroy data. Real erasure is disabled (simulations only). Formatting is real for removable media (USB, SD card): their files are lost. It has not yet been validated on real hardware.%n%n• This software has not had an independent security review and the installer is not signed.
 fr.TypeFull=Installation standard
 en.TypeFull=Typical installation
 fr.TypeCustom=Installation personnalisée
@@ -98,6 +98,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [Files]
 Source: "{#App}{#AppExe}"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#App}monthe-reader.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
+Source: "{#App}monthe-formatter.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#App}monthe-preview.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#Root}target\release\monthe.exe"; DestDir: "{app}"; Components: cli; Flags: ignoreversion
 Source: "{#Root}LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Components: app

@@ -60,6 +60,7 @@ pub fn inventory() -> std::io::Result<Vec<Disk>> {
             11 => "SATA",
             12 => "SD",
             13 => "MMC",
+            14 | 15 => "Virtual",
             17 => "NVMe",
             _ => "Unknown",
         };

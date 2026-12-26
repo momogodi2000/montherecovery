@@ -35,7 +35,7 @@ $elsewhere = Join-Path $env:TEMP 'monthe-elsewhere'
 Check ((Invoke-Setup @('/ACCEPTEULA=1', "/DIR=$elsewhere")) -ne 0 -and -not (Test-Path "$elsewhere\monthe-recovery.exe")) 'another folder is refused'
 
 Check ((Invoke-Setup @('/ACCEPTEULA=1', '/TASKS=desktopicon')) -eq 0) 'fresh install'
-foreach ($file in 'monthe-recovery.exe', 'monthe-reader.exe', 'monthe-preview.exe', 'monthe.exe', 'LICENSE.txt', 'docs\USER_GUIDE.fr.md', 'unins000.exe') {
+foreach ($file in 'monthe-recovery.exe', 'monthe-reader.exe', 'monthe-formatter.exe', 'monthe-preview.exe', 'monthe.exe', 'LICENSE.txt', 'docs\USER_GUIDE.fr.md', 'unins000.exe') {
     Check (Test-Path (Join-Path $app $file)) "installed $file"
 }
 Check ((Get-ItemProperty $key).LicenseAccepted -eq 'GPL-3.0-or-later') 'licence acceptance recorded'
