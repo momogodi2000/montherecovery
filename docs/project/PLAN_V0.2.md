@@ -95,8 +95,10 @@ Done when: CI green and baseline table filled with measured values.
 WP0 evidence: [Windows measurements](../technical/PERFORMANCE.md) and [Linux artifact](https://github.com/momogodi2000/montherecovery/actions/runs/51958823282/artifacts/17916158943) (93,932,322 bytes, commit c213ed5).
 
 WP1. Audit and threat model
-[ ] docs/technical/AUDIT.md: each feature classed as implemented / partial / placeholder / missing / not proven on hardware; findings with severity, recommendation, dependency, priority (include §3).
+[x] docs/technical/AUDIT.md: each feature classed as implemented / partial / placeholder / missing / not proven on hardware; findings with severity, recommendation, dependency, priority (include §3).
 [ ] docs/security/THREAT_MODEL.md: assets, trust boundaries (UI, engine, reader, writer, preview, installer), the 14 threats of the brief §6, mitigations, residual risks. State that malware already running as the same user is only partly in scope.
+[Audit](../technical/AUDIT.md) and [provisional threat model](../security/THREAT_MODEL.md). The fourteen scenarios require reconciliation with the missing brief §6.
+
 WP2. Optimization (P1–P7)
 [ ] P1, P6, P7, P4, P5 first (safe Rust/TS). Create crates/platform for P2 and P3.
 [ ] Resource modes in recovery-core/src/settings.rs: eco (default), normal, fast: worker priority, sleep between windows, preview limits. Show the mode in settings.
