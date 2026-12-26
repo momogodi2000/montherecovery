@@ -12,6 +12,7 @@ try {
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => {
     window.historyCalls = 0;
+    window.saved = undefined;
     const callbacks = [];
     window.__TAURI_INTERNALS__ = {
       transformCallback: (fn) => callbacks.push(fn),
@@ -67,8 +68,16 @@ try {
               masquer_chemins: true,
               conserver_journaux_jours: 30,
               simulation_effacement: true,
+              resource_mode: "eco",
+              onboarding_version: 0,
             },
           };
+        if (cmd === "save_settings") {
+          window.saved = args.message.params.settings;
+          return { v: 1, id, ok: true, data: null };
+        }
+        if (cmd === "diagnostics")
+          return { v: 1, id, ok: true, data: { version: "9.9.9" } };
         if (cmd === "request_erase_plan")
           return {
             v: 1,
@@ -90,6 +99,15 @@ try {
   await page.locator("h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => window.historyCalls === 1);
+  // First run: ten steps, then the preference is saved and the guide closes.
+  const next = page.getByRole("button", { name: "Suivant", exact: true });
+  for (let step = 1; step < 10; step++) {
+    await page.getByText(`Étape ${step} / 10`).waitFor();
+    await next.click();
+  }
+  await page.getByRole("button", { name: "Ouvrir l’application" }).click();
+  await page.getByRole("button", { name: "Accueil", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.saved.onboarding_version), 1);
   await page.waitForTimeout(1700);
   assert.equal(await page.evaluate(() => window.historyCalls), 1);
   await page.evaluate(() => window.sessionChange({ payload: 42 }));
@@ -135,6 +153,12 @@ try {
     ),
     [],
   );
+  await button("À propos").click();
+  await page.getByRole("heading", { name: "Monthe Recovery 9.9.9" }).waitFor();
+  await page.getByText("Licence GPL (anglais)").click();
+  await page.getByText(/GNU GENERAL PUBLIC LICENSE/).waitFor();
+  await button("Gérer un support").click();
+  await button("Ouvrir une image RAW").click();
   await button("English").click();
   await page.getByText(/Linux EXT4 volume/).waitFor();
   await button("Erase").click();

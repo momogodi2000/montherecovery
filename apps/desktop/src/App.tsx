@@ -5,6 +5,8 @@ import { DiagnosisPanel } from "./Diagnosis";
 import { Format } from "./Format";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
+import { About } from "./About";
+import { Onboarding, ONBOARDING } from "./Onboarding";
 import { formatBytes } from "./i18n";
 import {
   ArrowLeft,
@@ -18,6 +20,7 @@ import {
   HardDrive,
   History,
   House,
+  Info,
   Languages,
   LockKeyhole,
   Pause,
@@ -43,7 +46,7 @@ import {
 } from "./api";
 import "./style.css";
 
-type Page = "home" | "recover" | "manage" | "erase" | "history";
+type Page = "home" | "recover" | "manage" | "erase" | "history" | "about";
 function App() {
   const [en, language] = useState(localStorage.getItem("lang") === "en");
   const t = (fr: string, eng: string) => (en ? eng : fr);
@@ -75,6 +78,7 @@ function App() {
     manage: t("Gérer un support", "Manage storage"),
     erase: t("Effacer", "Erase"),
     history: t("Sessions", "Sessions"),
+    about: t("À propos", "About"),
   };
   const modes: Record<string, string> = {
     deep: t("Analyse profonde", "Deep scan"),
@@ -439,6 +443,35 @@ function App() {
       )}
     </section>
   );
+  if (settings?.onboarding_version === 0)
+    return (
+      <>
+        {error && (
+          <div className="alert" role="alert">
+            <CircleAlert />
+            <code>{error.code}</code>
+          </div>
+        )}
+        <Onboarding
+          t={t}
+          en={en}
+          language={language}
+          settings={settings}
+          change={configure}
+          finish={() =>
+            task(async () => {
+              const done = {
+                ...settings,
+                langue: en ? "en" : "fr",
+                onboarding_version: ONBOARDING,
+              };
+              await rpc("save_settings", { settings: done });
+              configure(done);
+            })
+          }
+        />
+      </>
+    );
   return (
     <div className="layout">
       <header>
@@ -463,6 +496,7 @@ function App() {
             { id: "home", icon: House },
             ...actions,
             { id: "history", icon: History },
+            { id: "about", icon: Info },
           ] as const
         ).map(({ id, icon: Icon }) => (
           <button
@@ -568,6 +602,7 @@ function App() {
               {sessions(false)}
             </>
           )}
+          {page === "about" && <About t={t} en={en} />}
           {page === "history" && (
             <>
               {sessions(true)}

@@ -513,3 +513,19 @@ dd {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.onboarding {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+.onboarding label {
+  display: block;
+  margin: 0.8rem 0;
+}
+.document {
+  max-height: 22rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

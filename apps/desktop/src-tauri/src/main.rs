@@ -137,6 +137,7 @@ enum Command {
     ExportHistory,
     DeleteAll,
     GetSettings,
+    Diagnostics,
     SaveSettings {
         settings: Settings,
     },
@@ -399,6 +400,20 @@ impl Desktop {
                 .map_err(|_| "BUSY")?
                 .delete_all()?)),
             Command::GetSettings => Ok(json!(self.settings()?)),
+            // Versions, settings and counts only: no file names, paths or device identities.
+            Command::Diagnostics => {
+                let mut sessions = std::collections::BTreeMap::new();
+                for job in self.reads.lock().map_err(|_| "BUSY")?.jobs()? {
+                    *sessions.entry(job.state).or_insert(0u32) += 1;
+                }
+                Ok(json!({
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "os": std::env::consts::OS,
+                    "arch": std::env::consts::ARCH,
+                    "settings": self.settings()?,
+                    "sessions": sessions,
+                }))
+            }
             Command::SaveSettings { mut settings } => {
                 // Real erasure cannot be enabled from the interface (ADR 08).
                 settings.simulation_effacement = true;

@@ -36,6 +36,8 @@ pub struct Settings {
     pub masquer_chemins: bool,
     pub conserver_journaux_jours: u32,
     pub simulation_effacement: bool,
+    /// Version of the first-run guide already completed; 0 means never.
+    pub onboarding_version: u32,
 }
 
 impl Default for Settings {
@@ -48,6 +50,7 @@ impl Default for Settings {
             masquer_chemins: true,
             conserver_journaux_jours: 30,
             simulation_effacement: true,
+            onboarding_version: 0,
         }
     }
 }
@@ -57,7 +60,8 @@ impl Settings {
         let ok = self.version == 1
             && matches!(self.langue.as_str(), "fr" | "en")
             && (128..=4096).contains(&self.memoire_max_mio)
-            && self.conserver_journaux_jours <= 3650;
+            && self.conserver_journaux_jours <= 3650
+            && self.onboarding_version <= 100;
         ok.then_some(self).ok_or("SETTINGS_INVALID")
     }
 
@@ -101,6 +105,9 @@ mod tests {
         assert_eq!(Settings::load(&path).unwrap(), s);
         s.memoire_max_mio = 1;
         assert!(s.save(&path).is_err());
+        // A 0.1.0 file has no onboarding key and still loads.
+        std::fs::write(&path, "version = 1\nlangue = \"en\"").unwrap();
+        assert_eq!(Settings::load(&path).unwrap().onboarding_version, 0);
         std::fs::write(&path, "commande = \"format\"").unwrap();
         assert!(Settings::load(&path).is_err());
     }

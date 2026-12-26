@@ -113,6 +113,17 @@ impl Store {
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF;",
         )
         .map_err(db)?;
+        // Keep a consistent copy of an older database before changing its schema.
+        let old: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(db)?;
+        if old == 1 {
+            let backup = path.with_extension("v1.bak");
+            if !backup.exists() {
+                let name = backup.to_str().ok_or("INVALID_PATH")?;
+                conn.execute("VACUUM INTO ?1", [name]).map_err(db)?;
+            }
+        }
         let tx = conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
             .map_err(db)?;
@@ -316,6 +327,13 @@ impl Store {
     }
     /// DAT-02: forget every session that is not running.
     pub fn delete_all(&mut self) -> Result<u64> {
+        // "Delete all" also removes the copy taken before a schema migration.
+        if let Some(path) = self.0.path().filter(|p| !p.is_empty()) {
+            match std::fs::remove_file(Path::new(path).with_extension("v1.bak")) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err("IO_ERROR"),
+                _ => (),
+            }
+        }
         let mut removed = 0;
         for job in self.jobs()? {
             if job.state != "running" {
@@ -535,5 +553,29 @@ impl Store {
             progress(src.len(), src.len())
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+
+    #[test]
+    fn an_old_database_is_copied_before_migration_and_erased_with_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sessions.db");
+        let backup = dir.path().join("sessions.v1.bak");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(include_str!("schema.sql"))
+            .unwrap();
+        let mut store = Store::open(&path).unwrap();
+        let old: i64 = Connection::open(&backup)
+            .unwrap()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(old, 1);
+        store.delete_all().unwrap();
+        assert!(!backup.exists());
     }
 }

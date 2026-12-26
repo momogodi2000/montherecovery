@@ -128,8 +128,8 @@ Tests: hostile headers, image bombs, truncated files, timeout, memory cap.
 WP5 evidence: [preview boundary](../security/PREVIEW.md). The desktop package builds monthe-preview and monthe-reader from src-tauri/src/bin. On Windows the worker can still read user files and use the network.
 
 WP6. Application features and first run
-[ ] First-run onboarding (10 steps of brief §5.2), stored as onboarding_version in settings; never touches storage.
-[ ] About (version, attribution, licence), legal document viewer (bundled), diagnostics screen.
+[x] First-run onboarding (10 steps of brief §5.2), stored as onboarding_version in settings; never touches storage.
+[x] About (version, attribution, licence), legal document viewer (bundled), diagnostics screen.
 [ ] Back up sessions.db before any schema migration. Split App.tsx (1 039 lines) into one component per screen.
 [ ] Extra features, in priority order (each with tests; stop and report if one grows large):
 Drive health warning (read-only SMART/reliability data through the reader): advise imaging first on a failing drive; "unavailable" when not readable.
@@ -141,6 +141,8 @@ Support bundle: versions, settings and error codes, no file names or paths; the 
 More signatures: RIFF (WAV, AVI), SQLite, 7z, RAR headers, each with a structural validator and hostile-input tests.
 Dark theme following the system, keyboard shortcuts.
 Rejected on purpose: update checks, cloud, telemetry (offline requirement); repair in place; RAID, macOS, mobiles (out of scope in D1).
+WP6 progress: the viewer ships the user guide, SECURITY.md and the GPL text; the legal documents join it in WP8. The pre-migration copy of sessions.db is done; splitting App.tsx and the eight extra features are not started.
+
 WP7. Installers
 [ ] Windows installer/windows/monthe.iss (Inno Setup, replaces the public NSIS/MSI): FR/EN; wizard images generated from the brand kit; welcome, licence (not preselected), privacy, security notice, requirements check (Windows x64 version, WebView2, disk space), type, folder, components, tasks, summary, progress, finish (launch unchecked, guide, release notes).
 [ ] Per-machine under Program Files (elevated helpers must not be user-replaceable). Stable AppId; upgrade keeps data; uninstall asks before deleting data (default No) and never touches recovered files. Record licence version and date, and disclose it. /VERYSILENT refused without /ACCEPTEULA=1. Static CRT in .cargo/config.toml. Binaries and helpers from one build.

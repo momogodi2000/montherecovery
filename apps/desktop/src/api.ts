@@ -36,6 +36,7 @@ export type Settings = {
   masquer_chemins: boolean;
   conserver_journaux_jours: number;
   simulation_effacement: boolean;
+  onboarding_version: number;
 };
 export type ErasePlan = {
   method: string;
