@@ -529,3 +529,56 @@ dd {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #e6edf7;
+    background: #0b1526;
+    --blue: #7fb4f5;
+    --line: #26395a;
+    --muted: #a9b8cf;
+    color-scheme: dark;
+  }
+  header,
+  nav,
+  .sheet,
+  .cards button,
+  button,
+  input,
+  select {
+    background: #111f36;
+  }
+  .brand,
+  .cards strong {
+    color: #e6edf7;
+  }
+  button:hover:not(:disabled),
+  nav [aria-current],
+  .symbol,
+  .note {
+    background: #1b2f4f;
+  }
+  .primary,
+  .primary:hover:not(:disabled) {
+    background: #05488c;
+    color: white;
+  }
+  .alert {
+    color: #ffb4ab;
+    background: #3a1a18;
+  }
+  :focus-visible {
+    outline-color: #f89e14;
+  }
+  .cards button:nth-child(2) .symbol {
+    background: #3a2a10;
+    color: #f89e14;
+  }
+  .cards button:last-child .symbol {
+    background: #24324a;
+    color: #c3cfe0;
+  }
+  .tools span {
+    color: #6fd68a;
+  }
+}

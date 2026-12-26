@@ -57,6 +57,32 @@ impl Journal {
         })
     }
 
+    /// The latest event codes, without the subjects, for a support bundle.
+    pub fn codes(&self, limit: usize) -> Vec<String> {
+        let mut files: Vec<_> = fs::read_dir(&self.dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "log"))
+            .collect();
+        files.sort();
+        let mut out = Vec::new();
+        for path in files.iter().rev() {
+            let text = fs::read_to_string(path).unwrap_or_default();
+            for line in text.lines().rev() {
+                if out.len() == limit {
+                    return out;
+                }
+                let mut words = line.split(' ');
+                if let (Some(time), Some(code)) = (words.next(), words.next()) {
+                    out.push(format!("{time} {code}"));
+                }
+            }
+        }
+        out
+    }
+
     /// `code` is a fixed identifier; `subject` is an optional path or disk label.
     pub fn record(&self, code: &str, subject: Option<&str>) -> std::io::Result<()> {
         let time = now_utc();
@@ -102,6 +128,12 @@ mod tests {
         let text = std::fs::read_to_string(file.path()).unwrap();
         assert!(text.contains("SCAN_START <path>.img") && !text.contains("alice"));
         assert!(text.contains("XFORGED disk:2") && text.lines().count() == 2);
+        let codes = journal.codes(5);
+        assert!(
+            codes.len() == 2
+                && !codes.concat().contains("img")
+                && !codes.concat().contains("disk:")
+        );
         assert!(text
             .lines()
             .all(|l| l.split(' ').next().unwrap().ends_with('Z')));

@@ -35,8 +35,8 @@ export function About({ t, en }: { t: T; en: boolean }) {
         <h2>{t("Diagnostic", "Diagnostics")}</h2>
         <p>
           {t(
-            "Versions, réglages et nombre de sessions. Aucun nom de fichier ni chemin. Rien n’est envoyé : copiez ce texte si vous demandez de l’aide.",
-            "Versions, settings and session counts. No file name or path. Nothing is sent: copy this text if you ask for help.",
+            "Versions, réglages, nombre de sessions et codes d’événements. Aucun nom de fichier ni chemin. Rien n’est envoyé : joignez ce texte si vous demandez de l’aide.",
+            "Versions, settings, session counts and event codes. No file name or path. Nothing is sent: attach this text if you ask for help.",
           )}
         </p>
         <pre
@@ -46,6 +46,9 @@ export function About({ t, en }: { t: T; en: boolean }) {
         >
           {report ? JSON.stringify(report, null, 2) : "…"}
         </pre>
+        <button onClick={() => rpc("support_bundle").catch(() => {})}>
+          {t("Enregistrer ce diagnostic", "Save these diagnostics")}
+        </button>
       </section>
     </>
   );

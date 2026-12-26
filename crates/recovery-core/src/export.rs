@@ -73,6 +73,27 @@ pub fn recover(source: &RecoverySource, entry: &Entry, folder: &Path) -> Result<
     recover_with(source, entry, folder, &|| false)
 }
 
+/// Create the entry's folders below `folder`, one sanitised name at a time.
+/// An existing link is never followed.
+pub fn subfolder(folder: &Path, entry_path: &str) -> Result<std::path::PathBuf> {
+    let mut current = folder.to_owned();
+    let mut parts: Vec<&str> = entry_path.split('/').filter(|p| !p.is_empty()).collect();
+    parts.pop();
+    if parts.len() > 32 {
+        return Err(invalid("INVALID_PATH"));
+    }
+    for part in parts {
+        current.push(safe_name(part));
+        match std::fs::symlink_metadata(&current) {
+            Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => (),
+            Ok(_) => return Err(invalid("EXISTS")),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::fs::create_dir(&current)?,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(current)
+}
+
 /// `cancelled` is polled before every block; a cancelled copy leaves no file behind.
 pub fn recover_with(
     source: &RecoverySource,

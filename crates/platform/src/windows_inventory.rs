@@ -77,3 +77,29 @@ pub fn inventory() -> std::io::Result<Vec<Disk>> {
     }
     Ok(disks)
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Physical {
+    device_id: String,
+    health_status: u16,
+}
+
+pub fn health(id: &str) -> &'static str {
+    let read = || -> Option<u16> {
+        let conn = WMIConnection::with_namespace_path(r"ROOT\Microsoft\Windows\Storage").ok()?;
+        let disks: Vec<Physical> = conn
+            .raw_query("SELECT DeviceId,HealthStatus FROM MSFT_PhysicalDisk")
+            .ok()?;
+        disks
+            .into_iter()
+            .find(|d| d.device_id == id)
+            .map(|d| d.health_status)
+    };
+    match read() {
+        Some(0) => "healthy",
+        Some(1) => "warning",
+        Some(2) => "failing",
+        _ => "unknown",
+    }
+}

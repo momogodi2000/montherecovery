@@ -18,6 +18,7 @@ pub struct Candidate {
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 const JPG: &[u8] = b"\xFF\xD8\xFF";
 const MAX_FILE: u64 = 64 * 1024 * 1024;
+const SQLITE: &[u8] = b"SQLite format 3\0";
 
 fn be32(b: &[u8]) -> u64 {
     u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as u64
@@ -109,6 +110,7 @@ fn jpeg(src: &dyn BlockSource, start: u64) -> Result<(u64, Confidence), BlockErr
 }
 
 mod archive;
+mod containers;
 mod document;
 mod media;
 
@@ -126,13 +128,31 @@ pub fn scan_from(
     src: &dyn BlockSource,
     window: usize,
     start: u64,
+    emit: impl FnMut(Candidate) -> Result<(), BlockError>,
+    checkpoint: impl FnMut(u64) -> Result<(), BlockError>,
+) -> Result<(), BlockError> {
+    scan_selected(src, window, start, &[], emit, checkpoint)
+}
+
+/// The families a scan can be limited to. An empty selection means all of them.
+pub const TYPES: [&str; 10] = [
+    "png", "jpg", "pdf", "zip", "gif", "mp4", "riff", "sqlite", "7z", "rar",
+];
+
+/// Like [`scan_from`], but signatures of unselected families are not even searched.
+pub fn scan_selected(
+    src: &dyn BlockSource,
+    window: usize,
+    start: u64,
+    types: &[String],
     mut emit: impl FnMut(Candidate) -> Result<(), BlockError>,
     mut checkpoint: impl FnMut(u64) -> Result<(), BlockError>,
 ) -> Result<(), BlockError> {
     if start > src.len() {
         return Err(BlockError::Invalid("checkpoint bounds"));
     }
-    let overlap = PNG.len() - 1;
+    // One byte less than the longest signature, so none is split between windows.
+    let overlap = SQLITE.len() - 1;
     if window <= overlap || window > 16 * 1024 * 1024 {
         return Err(BlockError::Invalid("scan window"));
     }
@@ -144,8 +164,16 @@ pub fn scan_from(
         b"GIF87a",
         b"GIF89a",
         b"ftyp",
+        b"RIFF",
+        SQLITE,
+        b"7z\xbc\xaf\x27\x1c",
+        b"Rar!\x1a\x07\x01\x00",
     ]
     .map(memchr::memmem::Finder::new);
+    let family = [
+        "png", "jpg", "pdf", "zip", "gif", "gif", "mp4", "riff", "sqlite", "7z", "rar",
+    ];
+    let wanted = family.map(|f| types.is_empty() || types.iter().any(|t| t == f));
     let mut pos = start;
     let mut buf = vec![0; window];
     let mut markers = document::Markers::default();
@@ -160,7 +188,8 @@ pub fn scan_from(
         // Merge one match per signature. SIMD search handles sparse windows and
         // advancing by a single byte retains overlapping JPEG markers.
         let data = &buf[..n];
-        let mut hits = patterns.each_ref().map(|pattern| pattern.find(data));
+        let mut hits: [Option<usize>; 11] =
+            std::array::from_fn(|i| wanted[i].then(|| patterns[i].find(data)).flatten());
         while let Some((kind, at)) = hits
             .iter()
             .enumerate()
@@ -188,6 +217,33 @@ pub fn scan_from(
                             offset: start,
                             len,
                             ext: "mp4",
+                            confidence,
+                        })?
+                    }
+                    continue;
+                }
+                7 => {
+                    if let Some((ext, len, confidence)) = containers::riff(src, offset)? {
+                        emit(Candidate {
+                            offset,
+                            len,
+                            ext,
+                            confidence,
+                        })?
+                    }
+                    continue;
+                }
+                8..=10 => {
+                    let (ext, found) = match kind {
+                        8 => ("sqlite", containers::sqlite(src, offset)?),
+                        9 => ("7z", containers::seven_zip(src, offset)?),
+                        _ => ("rar", containers::rar5(src, offset)?),
+                    };
+                    if let Some((len, confidence)) = found {
+                        emit(Candidate {
+                            offset,
+                            len,
+                            ext,
                             confidence,
                         })?
                     }

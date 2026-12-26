@@ -34,6 +34,50 @@ pub fn standard_account() -> bool {
     unsafe { libc::geteuid() != 0 }
 }
 
+/// What the operating system reports: "healthy", "warning", "failing" or "unknown".
+/// Linux gives no SMART verdict to an ordinary account, so it is always "unknown" there.
+#[cfg(windows)]
+pub fn health(id: &str) -> &'static str {
+    windows_inventory::health(id)
+}
+#[cfg(not(windows))]
+pub fn health(_id: &str) -> &'static str {
+    "unknown"
+}
+
+/// Keeps the computer from sleeping while the value lives, on the thread that made it.
+#[must_use]
+pub struct Awake(());
+impl Awake {
+    #[cfg(windows)]
+    pub fn new() -> Self {
+        use windows_sys::Win32::System::Power::{
+            SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED,
+        };
+        // SAFETY: takes flags only and affects the calling thread's power request.
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
+        Self(())
+    }
+    /// Not available without a desktop session service; the system policy applies.
+    #[cfg(not(windows))]
+    pub fn new() -> Self {
+        Self(())
+    }
+}
+impl Default for Awake {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+#[cfg(windows)]
+impl Drop for Awake {
+    fn drop(&mut self) {
+        use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS};
+        // SAFETY: as above; clears this thread's request.
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+    }
+}
+
 /// Only call from a dedicated thread. The priority lasts until that thread exits.
 #[cfg(windows)]
 pub fn lower_worker_priority() -> bool {

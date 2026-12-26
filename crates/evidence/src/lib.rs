@@ -104,6 +104,25 @@ impl BlockSource for Controlled<'_> {
     }
 }
 
+const COLUMNS: &str = "id,name,status,reason,size,modified,deleted,offset,ext,digest,CASE WHEN digest IS NULL THEN 1 ELSE (SELECT count(*) FROM candidates d WHERE d.job_id=c.job_id AND d.digest=c.digest) END";
+
+fn item(r: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
+    let offset: i64 = r.get(7)?;
+    Ok(Item {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        status: r.get(2)?,
+        reason: r.get(3)?,
+        size: r.get(4)?,
+        modified: r.get(5)?,
+        deleted: r.get(6)?,
+        offset: u64::try_from(offset).ok(),
+        ext: r.get(8)?,
+        sha256: r.get(9)?,
+        copies: r.get(10)?,
+    })
+}
+
 pub struct Store(Connection);
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
@@ -232,6 +251,67 @@ impl Store {
         .map_err(db)?;
         tx.commit().map_err(db)
     }
+    /// Remember which signature families a deep scan is limited to (none means all).
+    pub fn restrict(&self, job: i64, types: &[String]) -> Result<()> {
+        if types.iter().any(|t| !carve::TYPES.contains(&t.as_str())) {
+            return Err("UNSUPPORTED_FEATURE");
+        }
+        if types.is_empty() {
+            return Ok(());
+        }
+        self.0
+            .execute(
+                "INSERT INTO events(job_id,code) VALUES (?,?)",
+                params![job, format!("types:{}", types.join(","))],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn types(&self, job: i64) -> Result<Vec<String>> {
+        let code: Option<String> = self
+            .0
+            .query_row(
+                "SELECT code FROM events WHERE job_id=? AND code LIKE 'types:%' LIMIT 1",
+                [job],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?;
+        Ok(code
+            .and_then(|c| c.strip_prefix("types:").map(str::to_owned))
+            .map(|list| list.split(',').map(str::to_owned).collect())
+            .unwrap_or_default())
+    }
+    /// A page for the interface, by position in the chosen order.
+    #[allow(clippy::too_many_arguments)]
+    pub fn page_sorted(
+        &self,
+        id: i64,
+        skip: i64,
+        status: &str,
+        search: &str,
+        ext: &str,
+        sort: &str,
+        limit: u32,
+    ) -> Result<Vec<Item>> {
+        if limit == 0 || limit > 500 || search.len() > 512 || ext.len() > 16 || skip < 0 {
+            return Err("PAGE_LIMIT");
+        }
+        // Only these fixed clauses can reach the statement.
+        let order = match sort {
+            "" => "id",
+            "name" => "lower(name),id",
+            "size" => "size DESC,id",
+            "date" => "modified IS NULL,modified DESC,id",
+            _ => return Err("BAD_REQUEST"),
+        };
+        let sql = format!("SELECT {COLUMNS} FROM candidates c WHERE job_id=?1 AND (?2='' OR status=?2) AND instr(lower(name),lower(?3))>0 AND (?4='' OR lower(ext)=lower(?4)) ORDER BY {order} LIMIT ?5 OFFSET ?6");
+        let mut q = self.0.prepare(&sql).map_err(db)?;
+        let rows = q
+            .query_map(params![id, status, search, ext, limit, skip], item)
+            .map_err(db)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
     pub fn page(
         &self,
         id: i64,
@@ -243,24 +323,10 @@ impl Store {
         if limit == 0 || limit > 500 || search.len() > 512 {
             return Err("PAGE_LIMIT");
         }
-        let mut q=self.0.prepare("SELECT id,name,status,reason,size,modified,deleted,offset,ext,digest,CASE WHEN digest IS NULL THEN 1 ELSE (SELECT count(*) FROM candidates d WHERE d.job_id=c.job_id AND d.digest=c.digest) END FROM candidates c WHERE job_id=?1 AND id>?2 AND (?3='' OR status=?3) AND instr(lower(name),lower(?4))>0 ORDER BY id LIMIT ?5").map_err(db)?;
+        let sql = format!("SELECT {COLUMNS} FROM candidates c WHERE job_id=?1 AND id>?2 AND (?3='' OR status=?3) AND instr(lower(name),lower(?4))>0 ORDER BY id LIMIT ?5");
+        let mut q = self.0.prepare(&sql).map_err(db)?;
         let rows = q
-            .query_map(params![id, after, status, search, limit], |r| {
-                let offset: i64 = r.get(7)?;
-                Ok(Item {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    status: r.get(2)?,
-                    reason: r.get(3)?,
-                    size: r.get(4)?,
-                    modified: r.get(5)?,
-                    deleted: r.get(6)?,
-                    offset: u64::try_from(offset).ok(),
-                    ext: r.get(8)?,
-                    sha256: r.get(9)?,
-                    copies: r.get(10)?,
-                })
-            })
+            .query_map(params![id, after, status, search, limit], item)
             .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
     }
@@ -470,10 +536,11 @@ impl Store {
             Ok(())
         };
         let result = if job.mode == "deep" {
-            carve::scan_from(
+            carve::scan_selected(
                 src,
                 1 << 20,
                 job.offset,
+                &self.types(id)?,
                 |c| {
                     let valid = c.confidence == carve::Confidence::Validated;
                     add(Entry {

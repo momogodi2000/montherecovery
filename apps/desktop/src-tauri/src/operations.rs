@@ -5,7 +5,7 @@ use evidence::report::Format;
 use recovery_core::{
     block::{files::invalid, inventory},
     destination::RecoverySource,
-    errors, export, image,
+    errors, export, image, manifest,
 };
 use serde_json::{json, Value};
 use std::{io::Write, path::PathBuf, sync::atomic::Ordering};
@@ -75,6 +75,7 @@ impl Desktop {
         source_id: u64,
         job_id: i64,
         ids: Vec<i64>,
+        keep_folders: bool,
     ) -> Result<Value> {
         if ids.is_empty() || ids.len() > 500 {
             return Err("PAGE_LIMIT");
@@ -102,11 +103,29 @@ impl Desktop {
         self.cancel.store(false, Ordering::Relaxed);
         let mut last = None;
         let mut report = vec![];
+        let mut sums = vec![];
+        let _awake = monthe_platform::Awake::new();
         let (count, mut done) = (files.len(), 0u64);
         for file in files {
             progress(app, &mut last, done, total);
-            match export::recover_with(&input, &file, &folder, &|| self.cancelled()) {
-                Ok(r) => {
+            let target = if keep_folders {
+                export::subfolder(&folder, &file.path)
+            } else {
+                Ok(folder.clone())
+            };
+            match target.and_then(|to| {
+                let r = export::recover_with(&input, &file, &to, &|| self.cancelled())?;
+                Ok((to, r))
+            }) {
+                Ok((to, r)) => {
+                    let relative = to
+                        .strip_prefix(&folder)
+                        .unwrap_or(std::path::Path::new(""))
+                        .join(&r.name);
+                    sums.push((
+                        relative.to_string_lossy().replace('\\', "/"),
+                        r.sha256.clone(),
+                    ));
                     db.record_export(job_id, &r.name, r.bytes, Ok(&r.sha256))?;
                     report.push(json!({"name":r.name,"bytes":r.bytes,"sha256":r.sha256}))
                 }
@@ -120,8 +139,25 @@ impl Desktop {
             done += file.size;
         }
         self.log("EXPORT", Some(&source.input));
+        let manifest = !sums.is_empty() && manifest::write(&folder, &sums).is_ok();
         // What was not done is stated, not hidden.
-        Ok(json!({"receipts":report,"requested":count}))
+        Ok(json!({"receipts":report,"requested":count,"manifest":manifest}))
+    }
+
+    /// Re-read the files of an earlier export and compare them with its manifest.
+    pub fn verify_export(&self, app: &AppHandle) -> Result<Value> {
+        let Some(folder) = folder(app)? else {
+            return Ok(Value::Null);
+        };
+        self.cancel.store(false, Ordering::Relaxed);
+        let result = manifest::verify(&folder, &|| self.cancelled())?;
+        self.log("VERIFY_EXPORT", None);
+        Ok(json!(result))
+    }
+
+    pub fn support_bundle(&self, app: &AppHandle) -> Result<Value> {
+        let bytes = serde_json::to_vec_pretty(&self.diagnostics()?).map_err(|_| "IO_ERROR")?;
+        save(app, "monthe-support.json", &bytes)
     }
 
     pub fn image(&self, app: &AppHandle, source_id: u64, resume: bool) -> Result<Value> {

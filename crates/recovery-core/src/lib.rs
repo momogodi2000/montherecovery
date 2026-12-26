@@ -7,5 +7,6 @@ pub mod errors;
 pub mod export;
 pub mod image;
 pub mod journal;
+pub mod manifest;
 pub mod quick;
 pub mod settings;

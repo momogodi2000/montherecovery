@@ -96,6 +96,8 @@ enum Command {
     StartScan {
         source_id: u64,
         mode: String,
+        #[serde(default)]
+        types: Vec<String>,
     },
     ResumeJob {
         source_id: u64,
@@ -113,12 +115,23 @@ enum Command {
         search: String,
         after: i64,
         limit: u32,
+        #[serde(default)]
+        sort: String,
+        #[serde(default)]
+        ext: String,
     },
     ExportSelection {
         source_id: u64,
         job_id: i64,
         ids: Vec<i64>,
+        #[serde(default)]
+        keep_folders: bool,
     },
+    VerifyExport,
+    DiskHealth {
+        disk: String,
+    },
+    SupportBundle,
     Image {
         source_id: u64,
         resume: bool,
@@ -218,6 +231,21 @@ impl Desktop {
         // The journal must never make an operation fail.
         let _ = self.journal.record(code, subject);
     }
+    /// Versions, settings, counts and event codes: no file names, paths or device identities.
+    pub(crate) fn diagnostics(&self) -> Result<Value> {
+        let mut sessions = std::collections::BTreeMap::new();
+        for job in self.reads.lock().map_err(|_| "BUSY")?.jobs()? {
+            *sessions.entry(job.state).or_insert(0u32) += 1;
+        }
+        Ok(json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
+            "settings": self.settings()?,
+            "sessions": sessions,
+            "events": self.journal.codes(100),
+        }))
+    }
     fn settings(&self) -> Result<Settings> {
         Settings::load(&self.config)
     }
@@ -264,6 +292,7 @@ impl Desktop {
         source_id: u64,
         mode: &str,
         prior: Option<i64>,
+        types: &[String],
     ) -> Result<Value> {
         let source = self.selected(source_id)?;
         let (src, key) = self.reader(&source.input)?;
@@ -286,7 +315,9 @@ impl Desktop {
             }
             id
         } else {
-            db.create(&*src, &key, mode)?
+            let id = db.create(&*src, &key, mode)?;
+            db.restrict(id, types)?;
+            id
         };
         let flag = Arc::new(AtomicU8::new(0));
         controls.insert(id, flag.clone());
@@ -296,6 +327,7 @@ impl Desktop {
         let _ = app.emit("sessions-changed", id);
         self.log("SCAN_START", Some(&source.input));
         std::thread::spawn(move || {
+            let _awake = monthe_platform::Awake::new();
             if policy == recovery_core::settings::ResourceMode::Eco
                 && !monthe_platform::lower_worker_priority()
             {
@@ -348,9 +380,13 @@ impl Desktop {
                 self.writes.try_lock().map_err(|_| "BUSY")?.delete(job_id)?;
                 Ok(Value::Null)
             }
-            Command::StartScan { source_id, mode } => self.start(app, source_id, &mode, None),
+            Command::StartScan {
+                source_id,
+                mode,
+                types,
+            } => self.start(app, source_id, &mode, None, &types),
             Command::ResumeJob { source_id, job_id } => {
-                self.start(app, source_id, "", Some(job_id))
+                self.start(app, source_id, "", Some(job_id), &[])
             }
             Command::PauseJob { job_id } => self.stop(job_id, 1),
             Command::CancelJob { job_id } => self.stop(job_id, 2),
@@ -360,16 +396,20 @@ impl Desktop {
                 search,
                 after,
                 limit,
-            } => Ok(json!(self
-                .reads
-                .lock()
-                .map_err(|_| "BUSY")?
-                .page(job_id, after, &status, &search, limit)?)),
+                sort,
+                ext,
+            } => Ok(json!(self.reads.lock().map_err(|_| "BUSY")?.page_sorted(
+                job_id, after, &status, &search, &ext, &sort, limit
+            )?)),
             Command::ExportSelection {
                 source_id,
                 job_id,
                 ids,
-            } => self.export(&app, source_id, job_id, ids),
+                keep_folders,
+            } => self.export(&app, source_id, job_id, ids, keep_folders),
+            Command::VerifyExport => self.verify_export(&app),
+            Command::DiskHealth { disk } => Ok(json!(monthe_platform::health(&disk))),
+            Command::SupportBundle => self.support_bundle(&app),
             Command::Image { source_id, resume } => self.image(&app, source_id, resume),
             Command::Cancel => {
                 self.cancel.store(true, Ordering::Relaxed);
@@ -401,19 +441,7 @@ impl Desktop {
                 .delete_all()?)),
             Command::GetSettings => Ok(json!(self.settings()?)),
             // Versions, settings and counts only: no file names, paths or device identities.
-            Command::Diagnostics => {
-                let mut sessions = std::collections::BTreeMap::new();
-                for job in self.reads.lock().map_err(|_| "BUSY")?.jobs()? {
-                    *sessions.entry(job.state).or_insert(0u32) += 1;
-                }
-                Ok(json!({
-                    "version": env!("CARGO_PKG_VERSION"),
-                    "os": std::env::consts::OS,
-                    "arch": std::env::consts::ARCH,
-                    "settings": self.settings()?,
-                    "sessions": sessions,
-                }))
-            }
+            Command::Diagnostics => self.diagnostics(),
             Command::SaveSettings { mut settings } => {
                 // Real erasure cannot be enabled from the interface (ADR 08).
                 settings.simulation_effacement = true;

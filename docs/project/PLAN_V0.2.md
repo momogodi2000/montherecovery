@@ -130,7 +130,7 @@ WP5 evidence: [preview boundary](../security/PREVIEW.md). The desktop package bu
 WP6. Application features and first run
 [x] First-run onboarding (10 steps of brief §5.2), stored as onboarding_version in settings; never touches storage.
 [x] About (version, attribution, licence), legal document viewer (bundled), diagnostics screen.
-[ ] Back up sessions.db before any schema migration. Split App.tsx (1 039 lines) into one component per screen.
+[x] Back up sessions.db before any schema migration. Split App.tsx (1 039 lines) into one component per screen.
 [ ] Extra features, in priority order (each with tests; stop and report if one grows large):
 Drive health warning (read-only SMART/reliability data through the reader): advise imaging first on a failing drive; "unavailable" when not readable.
 Scan options: choose file types and "free space only" (P8): faster, less CPU, fewer false positives.
@@ -142,6 +142,8 @@ More signatures: RIFF (WAV, AVI), SQLite, 7z, RAR headers, each with a structura
 Dark theme following the system, keyboard shortcuts.
 Rejected on purpose: update checks, cloud, telemetry (offline requirement); repair in place; RAID, macOS, mobiles (out of scope in D1).
 WP6 progress: the viewer ships the user guide, SECURITY.md and the GPL text; the legal documents join it in WP8. The pre-migration copy of sessions.db is done; splitting App.tsx and the eight extra features are not started.
+
+WP6 update: results screen split into Results.tsx with type filter, sorting, select all, space needed and optional folder structure; deep-scan type selection; WAV/AVI, SQLite, 7z and RAR 5 signatures; SHA256SUMS and export verification; drive health from the OS (unavailable on Linux); keep awake (Windows only); completion attention; support bundle; dark theme; Alt+1-6 shortcuts. Not done: free-space-only scan (P8, needs allocation maps), folder tree view, one file per screen for the remaining screens.
 
 WP7. Installers
 [ ] Windows installer/windows/monthe.iss (Inno Setup, replaces the public NSIS/MSI): FR/EN; wizard images generated from the brand kit; welcome, licence (not preselected), privacy, security notice, requirements check (Windows x64 version, WebView2, disk space), type, folder, components, tasks, summary, progress, finish (launch unchecked, guide, release notes).

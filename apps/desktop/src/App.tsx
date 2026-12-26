@@ -6,12 +6,14 @@ import { Format } from "./Format";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
 import { About } from "./About";
+import { Results } from "./Results";
+import { Types } from "./Types";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Onboarding, ONBOARDING } from "./Onboarding";
 import { formatBytes } from "./i18n";
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   ChevronRight,
   CircleAlert,
   Database,
@@ -23,9 +25,7 @@ import {
   Info,
   Languages,
   LockKeyhole,
-  Pause,
   Play,
-  RotateCcw,
   Search,
   ShieldCheck,
   Square,
@@ -35,14 +35,11 @@ import {
 import {
   rpc,
   ApiError,
-  type Preview,
   type Progress,
   type Settings,
   type Source,
   type Job,
-  type FileRow,
   type Disk,
-  type Receipt,
 } from "./api";
 import "./style.css";
 
@@ -56,22 +53,15 @@ function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [current, focus] = useState<number>();
   const [resume, setResume] = useState<Job>();
-  const [rows, list] = useState<FileRow[]>([]);
-  const [chosen, select] = useState<number[]>([]);
-  const [query, search] = useState("");
-  const [status, filter] = useState("");
-  const [cursors, turn] = useState([0]);
   const [busy, wait] = useState(false);
   const [error, fail] = useState<ApiError>();
-  const [receipts, report] = useState<Receipt[]>([]);
   const [notice, notify] = useState("");
-  const [preview, show] = useState<{ name: string; value: Preview }>();
   const [advance, move] = useState<Progress>();
-  const [operator, sign] = useState("");
+  const [types, restrict] = useState<string[]>([]);
+  const [health, setHealth] = useState<Record<string, string>>({});
   const [settings, configure] = useState<Settings>();
   const heading = useRef<HTMLHeadingElement>(null);
   const job = jobs.find((j) => j.id === current);
-  const running = job?.state === "running" || job?.state === "created";
   const names = {
     home: t("Accueil", "Home"),
     recover: t("Récupérer", "Recover"),
@@ -214,43 +204,46 @@ function App() {
   useEffect(() => {
     heading.current?.focus();
   }, [page, current, source?.id]);
+  // Tell the user when a long scan ends while they are elsewhere.
+  const seen = useRef<string>(undefined);
   useEffect(() => {
-    if (!current || !job) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      rpc<FileRow[]>("list_candidates", {
-        job_id: current,
-        status,
-        search: query,
-        after: cursors.at(-1),
-        limit: 51,
-      })
-        .then((data) => {
-          if (live) list(data);
-        })
-        .catch(handle);
-    }, 140);
-    return () => {
-      live = false;
-      clearTimeout(timer);
+    const before = seen.current;
+    seen.current = job && `${job.id}:${job.state}`;
+    if (job?.state === "done" && before === `${job.id}:running`) {
+      notify(t("Analyse terminée.", "Scan complete."));
+      if (!document.hasFocus())
+        getCurrentWindow()
+          .requestUserAttention(2)
+          .catch(() => {});
+    }
+  }, [job?.id, job?.state]);
+  // Alt+1 to Alt+6 open the six screens.
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const pages: Page[] = [
+        "home",
+        "recover",
+        "manage",
+        "erase",
+        "history",
+        "about",
+      ];
+      const next =
+        e.altKey && !e.ctrlKey ? pages[Number(e.key) - 1] : undefined;
+      if (next && !busy) {
+        e.preventDefault();
+        go(next);
+      }
     };
-  }, [current, status, query, cursors, job?.count, job?.state]);
-  function reset() {
-    select([]);
-    report([]);
-    search("");
-    filter("");
-    turn([0]);
-    list([]);
-    show(undefined);
-  }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [busy]);
   function go(p: Page) {
     navigate(p);
     focus(undefined);
     setSource(undefined);
     setResume(undefined);
     setDisks([]);
-    reset();
     fail(undefined);
     notify("");
   }
@@ -272,9 +265,10 @@ function App() {
     if (!source) return;
     const id = await rpc<number>(prior ? "resume_job" : "start_scan", {
       source_id: source.id,
-      ...(prior ? { job_id: prior } : { mode }),
+      ...(prior
+        ? { job_id: prior }
+        : { mode, types: mode === "deep" ? types : [] }),
     });
-    reset();
     focus(id);
     setResume(undefined);
     await refresh();
@@ -337,6 +331,10 @@ function App() {
           task(async () => {
             const devices = await rpc<Disk[]>("list_devices");
             setDisks(devices);
+            for (const d of devices)
+              rpc<string>("disk_health", { disk: d.id })
+                .then((value) => setHealth((h) => ({ ...h, [d.id]: value })))
+                .catch(() => {});
             if (!devices.length)
               notify(t("Aucun disque détecté.", "No disks found."));
           })
@@ -369,6 +367,22 @@ function App() {
             {t("Déverrouiller le disque physique", "Unlock physical drive")} #
             {d.id}
           </button>
+          {health[d.id] === "warning" || health[d.id] === "failing" ? (
+            <div className="alert" role="alert">
+              <CircleAlert />
+              {t(
+                "Le système signale un disque en mauvais état. Créez d’abord une image, puis travaillez sur la copie.",
+                "The system reports this drive as unhealthy. Create an image first, then work on the copy.",
+              )}
+            </div>
+          ) : (
+            <small>
+              {t("État de santé : ", "Health: ")}
+              {health[d.id] === "healthy"
+                ? t("correct selon le système", "good according to the system")
+                : t("non disponible", "unavailable")}
+            </small>
+          )}
         </div>
       ))}
     </div>
@@ -536,7 +550,6 @@ function App() {
               onClick={() => {
                 if (current && source) {
                   focus(undefined);
-                  reset();
                   setResume(undefined);
                 } else if (source) {
                   setSource(undefined);
@@ -607,6 +620,24 @@ function App() {
             <>
               {sessions(true)}
               <div className="row buttons">
+                <button
+                  onClick={() =>
+                    task(async () => {
+                      const r = await rpc<{
+                        ok: number;
+                        changed: string[];
+                        missing: string[];
+                        rejected: number;
+                      } | null>("verify_export");
+                      if (r)
+                        notify(
+                          `${t("Conformes", "Matching")}: ${r.ok} · ${t("modifiés", "changed")}: ${r.changed.join(", ") || 0} · ${t("absents", "missing")}: ${r.missing.join(", ") || 0} · ${t("lignes refusées", "rejected lines")}: ${r.rejected}`,
+                        );
+                    })
+                  }
+                >
+                  {t("Vérifier un export", "Verify an export")}
+                </button>
                 <button onClick={() => task(() => rpc("export_history"))}>
                   {t("Exporter l’historique", "Export history")}
                 </button>
@@ -785,6 +816,7 @@ function App() {
                             <Search />
                             {modes.deep}
                           </button>
+                          <Types t={t} chosen={types} change={restrict} />
                         </>
                       )}
                     </div>
@@ -826,316 +858,24 @@ function App() {
             </>
           )}
           {job && (
-            <section className="sheet">
-              <div className="row">
-                <h2>
-                  {modes[job.mode]} · {states[job.state]}
-                </h2>
-                <span>
-                  {job.count} {t("résultat(s)", "result(s)")}
-                </span>
-              </div>
-              {running && (
-                <>
-                  <progress
-                    max={job.size}
-                    value={job.mode === "deep" ? job.offset : undefined}
-                  />
-                  <div className="row buttons">
-                    {job.mode === "deep" && (
-                      <span>
-                        {bytes(job.offset)} / {bytes(job.size)}
-                      </span>
-                    )}
-                    {["pause_job", "cancel_job"].map((cmd, i) => (
-                      <button
-                        key={cmd}
-                        onClick={() =>
-                          task(async () => {
-                            await rpc(cmd, { job_id: job.id });
-                            await refresh();
-                          })
-                        }
-                      >
-                        {i ? <Square /> : <Pause />}
-                        {i ? t("Annuler", "Cancel") : t("Pause", "Pause")}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              {!running &&
-                job.state !== "done" &&
-                job.state !== "cancelled" && (
-                  <>
-                    <p>
-                      {job.state === "failed"
-                        ? t(
-                            "Analyse interrompue par une erreur. Essayez le mode profond si le format est incompatible.",
-                            "A scan error occurred. Try a deep scan if the format is unsupported.",
-                          )
-                        : t(
-                            "La progression a été enregistrée.",
-                            "Progress saved.",
-                          )}
-                    </p>
-                    {source ? (
-                      <button
-                        onClick={() => task(() => start(job.mode, job.id))}
-                      >
-                        <RotateCcw />
-                        {t("Reprendre", "Resume")}
-                      </button>
-                    ) : (
-                      <button onClick={() => open(job)}>
-                        {t("Reprendre", "Resume")}
-                      </button>
-                    )}
-                  </>
-                )}
-              {job.state === "failed" && job.last_event && (
-                <div className="alert" role="alert">
-                  <CircleAlert />
-                  {labels[job.last_event] ?? job.last_event}
-                </div>
-              )}
-              <div className="filters">
-                <input
-                  type="search"
-                  placeholder={t(
-                    "Rechercher un nom ou une extension",
-                    "Search names or extensions",
-                  )}
-                  aria-label={t("Rechercher", "Search")}
-                  value={query}
-                  onChange={(e) => {
-                    search(e.target.value);
-                    turn([0]);
-                  }}
-                />
-                <select
-                  aria-label={t("État", "Status")}
-                  value={status}
-                  onChange={(e) => {
-                    filter(e.target.value);
-                    turn([0]);
-                  }}
-                >
-                  <option value="">
-                    {t("Tous les états", "All statuses")}
-                  </option>
-                  {["valid", "partial", "suspect", "unverifiable"].map((k) => (
-                    <option key={k} value={k}>
-                      {states[k]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="results">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t("Fichier", "File")}</th>
-                      <th>{t("Taille", "Size")}</th>
-                      <th>{t("État", "Status")}</th>
-                      <th>{t("Pourquoi", "Reason")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.slice(0, 50).map((r) => (
-                      <tr key={r.id}>
-                        <td>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={chosen.includes(r.id)}
-                              onChange={(e) =>
-                                select(
-                                  e.target.checked
-                                    ? [...chosen, r.id]
-                                    : chosen.filter((k) => k !== r.id),
-                                )
-                              }
-                            />
-                            {r.name}
-                          </label>
-                          <small>
-                            {r.deleted ? t("Supprimé · ", "Deleted · ") : ""}
-                            {r.modified || "—"} · {r.offset ?? "—"} ·{" "}
-                            {r.deleted || job.mode === "deep"
-                              ? job.mode === "deep"
-                                ? t("signature", "signature")
-                                : t("métadonnées", "metadata")
-                              : t("métadonnées", "metadata")}
-                            {r.copies > 1 &&
-                              ` · ${r.copies} ${t("contenus identiques", "identical copies")}`}
-                          </small>
-                          <button
-                            className="plain"
-                            disabled={!source}
-                            onClick={() =>
-                              task(async () =>
-                                show({
-                                  name: r.name,
-                                  value: await rpc<Preview>("preview", {
-                                    source_id: source?.id,
-                                    job_id: job.id,
-                                    id: r.id,
-                                  }),
-                                }),
-                              )
-                            }
-                          >
-                            {t("Aperçu", "Preview")}
-                          </button>
-                        </td>
-                        <td>{bytes(r.size)}</td>
-                        <td>{states[r.status]}</td>
-                        <td>
-                          {r.reason === "structure"
-                            ? t("Structure complète", "Complete structure")
-                            : r.reason === "incomplete"
-                              ? t(
-                                  "Structure incomplète",
-                                  "Incomplete structure",
-                                )
-                              : r.deleted
-                                ? t("Réutilisation possible", "Potential reuse")
-                                : t("Contenu non vérifié", "Content unchecked")}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {!rows.length && !running && (
-                  <p className="empty">
-                    {t(
-                      "Aucun fichier pour cette sélection.",
-                      "No matching files.",
-                    )}
-                  </p>
-                )}
-              </div>
-              {preview && (
-                <section
-                  className="preview"
-                  aria-label={t("Aperçu", "Preview")}
-                >
-                  <div className="row">
-                    <h3>{preview.name}</h3>
-                    <button onClick={() => show(undefined)}>
-                      {t("Fermer", "Close")}
-                    </button>
-                  </div>
-                  {preview.value.kind === "image" ? (
-                    <img
-                      alt={preview.name}
-                      src={`data:${preview.value.mime};base64,${preview.value.data}`}
-                    />
-                  ) : (
-                    <pre tabIndex={0}>{preview.value.data}</pre>
-                  )}
-                  {preview.value.truncated && (
-                    <small>{t("Aperçu tronqué.", "Preview truncated.")}</small>
-                  )}
-                </section>
-              )}
-              <div className="row buttons">
-                <button
-                  disabled={cursors.length < 2}
-                  onClick={() => turn(cursors.slice(0, -1))}
-                >
-                  {t("Précédent", "Previous")}
-                </button>
-                <button
-                  disabled={rows.length < 51}
-                  onClick={() => turn([...cursors, rows[49].id])}
-                >
-                  {t("Suivant", "Next")}
-                </button>
-                <span>
-                  {chosen.length} {t("sélectionné(s)", "selected")}
-                </span>
-              </div>
-              {job.state === "done" && (
-                <>
-                  {!source && pickers}
-                  <p>
-                    {t(
-                      "Exportez sur un autre disque. Une copie vérifiée peut rester partielle ou suspecte.",
-                      "Export to a different drive. A verified copy may still be partial or suspect.",
-                    )}
-                  </p>
-                  <button
-                    className="primary"
-                    disabled={!source || !chosen.length || chosen.length > 500}
-                    onClick={() =>
-                      task(async () => {
-                        const data = await rpc<{
-                          receipts: Receipt[];
-                          requested: number;
-                        } | null>("export_selection", {
-                          source_id: source?.id,
-                          job_id: job.id,
-                          ids: chosen,
-                        });
-                        if (data) {
-                          report(data.receipts);
-                          const ok = data.receipts.filter((r) => !r.error);
-                          notify(
-                            `${ok.length} / ${data.requested} ` +
-                              t(
-                                "fichier(s) exporté(s) avec copie vérifiée.",
-                                "file(s) exported with a verified copy.",
-                              ),
-                          );
-                        }
-                      })
-                    }
-                  >
-                    <FolderOpen />
-                    {t("Choisir la destination", "Choose destination")}
-                  </button>
-                </>
-              )}
-              {!running && (
-                <div className="row buttons">
-                  <label>
-                    {t("Opérateur du rapport", "Report operator")}{" "}
-                    <input
-                      value={operator}
-                      maxLength={120}
-                      onChange={(e) => sign(e.target.value)}
-                    />
-                  </label>
-                  {["json", "csv", "pdf"].map((format) => (
-                    <button
-                      key={format}
-                      disabled={!operator.trim()}
-                      onClick={() =>
-                        task(async () => {
-                          const saved = await rpc("report", {
-                            job_id: job.id,
-                            format,
-                            operator,
-                          });
-                          if (saved)
-                            notify(t("Rapport enregistré.", "Report saved."));
-                        })
-                      }
-                    >
-                      {t("Rapport", "Report")} {format.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {receipts.map((r, i) => (
-                <div key={i} className={r.error ? "alert" : "note"}>
-                  {r.error ? <CircleAlert /> : <CheckCircle2 />}
-                  {r.name} · {r.error || r.sha256}
-                </div>
-              ))}
-            </section>
+            <Results
+              key={job.id}
+              t={t}
+              job={job}
+              source={source}
+              task={task}
+              refresh={refresh}
+              handle={handle}
+              notify={notify}
+              resume={() =>
+                source ? task(() => start(job.mode, job.id)) : open(job)
+              }
+              bytes={bytes}
+              states={states}
+              modes={modes}
+              labels={labels}
+              pickers={pickers}
+            />
           )}
         </fieldset>
       </main>

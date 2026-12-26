@@ -25,7 +25,42 @@ try {
         }
         const { id, cmd } = args.message;
         if (cmd === "history") window.historyCalls++;
-        if (cmd === "history") return { v: 1, id, ok: true, data: [] };
+        if (cmd === "history")
+          return { v: 1, id, ok: true, data: window.jobs || [] };
+        if (cmd === "start_scan") {
+          window.scan = args.message.params;
+          window.jobs = [
+            {
+              id: 7,
+              mode: "deep",
+              state: "done",
+              offset: 100,
+              size: 100,
+              count: 1,
+              created: "2026-01-01T00:00:00Z",
+            },
+          ];
+          return { v: 1, id, ok: true, data: 7 };
+        }
+        if (cmd === "list_candidates") {
+          window.query = args.message.params;
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: [
+              {
+                id: 1,
+                name: "file_0.png",
+                size: 2048,
+                status: "valid",
+                reason: "structure",
+                deleted: false,
+                copies: 1,
+              },
+            ],
+          };
+        }
         if (cmd === "pick_image")
           return {
             v: 1,
@@ -176,6 +211,25 @@ try {
   await panel.getByLabel(/Simulation phrase/).fill("FORMATER SAMPLE");
   await panel.getByText(/No bytes written/).waitFor();
   assert.equal(await button("Format · disabled").isDisabled(), true);
+  // Deep scan limited to one family, then sort, select all and size the export.
+  await page.getByRole("button", { name: "Recover", exact: true }).click();
+  await button("Open RAW image").click();
+  await page.getByText(/Deep scan file types/).click();
+  await page.getByLabel("PNG", { exact: true }).check();
+  await button("Deep scan").click();
+  await page.getByText("file_0.png").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.scan.types), ["png"]);
+  await page.getByLabel("Sort by").selectOption("size");
+  await page.waitForFunction(() => window.query.sort === "size");
+  await button("Select all").click();
+  await page.getByText(/1 selected · 2/).waitFor();
+  for (const width of [580, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
   console.log(
     "5 widths, keyboard activation, names, EXT4 advice, language switch, simulation gate passed",
   );

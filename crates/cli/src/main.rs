@@ -158,8 +158,22 @@ fn open(input: &str) -> Result<Box<dyn BlockSource>, BlockError> {
     Ok(Box::new(ImageSource::open(Path::new(input), 512)?))
 }
 
+const USAGE: &str = "usage: monthe [--json] devices | image <source> <folder> [--resume] | recover <source> <quick|deep> <id> <folder> | list <image|disk:id> [after] | inspect <image|disk:id> | scan-image <image|disk:id> | verify <image|disk:id> [sha256] | sessions <db> | report <db> <job> <json|csv|pdf> <file> <operator> | erase-plan <image|disk:id> | migrate-plan <source> <fat32|exfat|ntfs|ext4> <folder> | migrate <source> <fs> <folder> [--accept-renames] | migration <folder> <status|authorize|reformatted|restore|rollback> [value]";
+
 fn main() -> ExitCode {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
+    // Asking for help or the version is not an error.
+    match args.first().map(String::as_str) {
+        Some("--help" | "-h" | "help") => {
+            println!("{USAGE}");
+            return ExitCode::SUCCESS;
+        }
+        Some("--version" | "-V") => {
+            println!("monthe {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        _ => (),
+    }
     let machine = args.iter().any(|a| a == "--json");
     args.retain(|a| a != "--json");
     let renames = args.iter().any(|a| a == "--accept-renames");
@@ -178,7 +192,7 @@ fn main() -> ExitCode {
             | (Some("migration"), 3 | 4)
     ) || (args[0] == "image" && args.len() == 4 && args[3] != "--resume")
     {
-        eprintln!("usage: monthe [--json] devices | image <source> <folder> [--resume] | recover <source> <quick|deep> <id> <folder> | list <image|disk:id> [after] | inspect <image|disk:id> | scan-image <image|disk:id> | verify <image|disk:id> [sha256] | sessions <db> | report <db> <job> <json|csv|pdf> <file> <operator> | erase-plan <image|disk:id> | migrate-plan <source> <fat32|exfat|ntfs|ext4> <folder> | migrate <source> <fs> <folder> [--accept-renames] | migration <folder> <status|authorize|reformatted|restore|rollback> [value]");
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
     match run(&args, renames) {
