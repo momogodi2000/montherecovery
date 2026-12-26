@@ -1,10 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod operations;
+
 use evidence::{Result, Store};
 use recovery_core::{
-    block::{inventory, BlockError, BlockSource, ImageSource},
-    destination::RecoverySource,
-    export, probe,
+    block::{inventory, BlockSource, ImageSource},
+    diagnose::diagnose,
+    errors,
+    journal::Journal,
+    settings::Settings,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -12,21 +16,33 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU64, AtomicU8, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering},
         Arc, Mutex,
     },
 };
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Clone)]
-struct Source {
+pub(crate) struct Source {
     input: String,
+    name: String,
+    size: u64,
     key: String,
     fingerprint: String,
 }
-struct Desktop {
+pub(crate) struct Migrating {
+    source_id: u64,
+    backup: PathBuf,
+    plan: storage_manager::Plan,
+}
+pub(crate) struct Desktop {
     db: PathBuf,
+    config: PathBuf,
+    journal: Journal,
+    /// Cancels the running export, image or migration copy (PERF-04).
+    cancel: AtomicBool,
+    migration: Mutex<Option<Migrating>>,
     next: AtomicU64,
     sources: Mutex<HashMap<u64, Source>>,
     controls: Mutex<HashMap<i64, Arc<AtomicU8>>>,
@@ -81,24 +97,42 @@ enum Command {
         source_id: u64,
         resume: bool,
     },
+    Cancel,
+    Preview {
+        source_id: u64,
+        job_id: i64,
+        id: i64,
+    },
+    Report {
+        job_id: i64,
+        format: String,
+        operator: String,
+    },
+    ExportHistory,
+    DeleteAll,
+    GetSettings,
+    SaveSettings {
+        settings: Settings,
+    },
+    CreateMigrationPlan {
+        source_id: u64,
+        target: String,
+        accept_renames: bool,
+    },
+    RunMigration,
+    MigrationStep {
+        step: String,
+        phrase: String,
+    },
+    RequestErasePlan {
+        source_id: u64,
+    },
 }
 
-fn block(err: BlockError) -> &'static str {
-    match err {
-        BlockError::Invalid(s) => s,
-        BlockError::OutOfBounds { .. } => "OUT_OF_BOUNDS",
-        BlockError::Io(e) => match e.kind() {
-            std::io::ErrorKind::PermissionDenied => "ACCESS_DENIED",
-            std::io::ErrorKind::AlreadyExists => "EXISTS",
-            std::io::ErrorKind::NotFound => "DEVICE_GONE",
-            _ => "IO_ERROR",
-        },
-    }
-}
 fn reader(input: &str) -> Result<(Box<dyn BlockSource + Send>, String)> {
     if let Some(id) = input.strip_prefix("disk:") {
         let d = inventory::list()
-            .map_err(block)?
+            .map_err(|e| errors::code(&e))?
             .into_iter()
             .find(|v| v.id == id)
             .ok_or("DEVICE_GONE")?;
@@ -107,20 +141,36 @@ fn reader(input: &str) -> Result<(Box<dyn BlockSource + Send>, String)> {
             d.model, d.serial, d.bytes, d.physical_sector
         );
         Ok((
-            Box::new(inventory::DeviceSource::open(&d).map_err(block)?),
+            Box::new(inventory::DeviceSource::open(&d).map_err(|e| errors::code(&e))?),
             key,
         ))
     } else {
         let path = Path::new(input).canonicalize().map_err(|_| "DEVICE_GONE")?;
         let key = path.to_string_lossy().to_string();
-        Ok((Box::new(ImageSource::open(&path, 512).map_err(block)?), key))
+        Ok((
+            Box::new(ImageSource::open(&path, 512).map_err(|e| errors::code(&e))?),
+            key,
+        ))
     }
 }
 impl Desktop {
+    fn log(&self, code: &str, subject: Option<&str>) {
+        // The journal must never make an operation fail.
+        let _ = self.journal.record(code, subject);
+    }
+    fn settings(&self) -> Result<Settings> {
+        Settings::load(&self.config)
+    }
     fn select(&self, input: String, name: String) -> Result<Value> {
         let (src, key) = reader(&input)?;
         let fingerprint = evidence::fingerprint(&*src, &key)?;
-        let kind = probe::probe(&*src, 0).map_err(block)?;
+        let diagnosis = diagnose(&*src).map_err(|e| errors::code(&e))?;
+        let format = diagnosis
+            .volumes
+            .first()
+            .map_or("Unknown", |v| v.format.as_str())
+            .to_owned();
+        self.log("DIAGNOSE", Some(&input));
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let mut sources = self.sources.lock().map_err(|_| "BUSY")?;
         if sources.len() >= 64 {
@@ -130,12 +180,14 @@ impl Desktop {
             id,
             Source {
                 input,
+                name: name.clone(),
+                size: src.len(),
                 key,
                 fingerprint,
             },
         );
         Ok(
-            json!({"id":id,"name":name,"size":src.len(),"sector":src.sector_size(),"format":format!("{kind:?}")}),
+            json!({"id":id,"name":name,"size":src.len(),"sector":src.sector_size(),"format":format,"diagnosis":diagnosis}),
         )
     }
     fn selected(&self, id: u64) -> Result<Source> {
@@ -178,8 +230,15 @@ impl Desktop {
         let flag = Arc::new(AtomicU8::new(0));
         controls.insert(id, flag.clone());
         drop(controls);
+        self.log("SCAN_START", Some(&source.input));
         tauri::async_runtime::spawn_blocking(move || {
-            let _ = db.run(id, &*src, &key, &flag, |_, _| {});
+            let events = app.clone();
+            let _ = db.run(id, &*src, &key, &flag, |done, total| {
+                let _ = events.emit(
+                    "progress",
+                    json!({"v":1,"event":"progress","job_id":id,"bytes_done":done,"bytes_total":total}),
+                );
+            });
             let desktop = app.state::<Desktop>();
             if let Ok(mut map) = desktop.controls.lock() {
                 map.remove(&id);
@@ -198,7 +257,7 @@ impl Desktop {
     }
     fn process(&self, app: AppHandle, cmd: Command) -> Result<Value> {
         match cmd {
-            Command::ListDevices => Ok(json!(inventory::list().map_err(block)?)),
+            Command::ListDevices => Ok(json!(inventory::list().map_err(|e| errors::code(&e))?)),
             Command::PickImage => {
                 let Some(file) = app.dialog().file().blocking_pick_file() else {
                     return Ok(Value::Null);
@@ -237,58 +296,45 @@ impl Desktop {
                 source_id,
                 job_id,
                 ids,
+            } => self.export(&app, source_id, job_id, ids),
+            Command::Image { source_id, resume } => self.image(&app, source_id, resume),
+            Command::Cancel => {
+                self.cancel.store(true, Ordering::Relaxed);
+                Ok(Value::Null)
+            }
+            Command::Preview {
+                source_id,
+                job_id,
+                id,
             } => {
-                if ids.is_empty() || ids.len() > 500 {
-                    return Err("PAGE_LIMIT");
-                }
-                let Some(folder) = app.dialog().file().blocking_pick_folder() else {
-                    return Ok(Value::Null);
-                };
-                let folder = folder.into_path().map_err(|_| "INVALID_PATH")?;
-                let src = self.selected(source_id)?;
-                let input = RecoverySource::open(&src.input).map_err(block)?;
+                let source = self.selected(source_id)?;
+                let (src, key) = reader(&source.input)?;
                 let db = Store::open(&self.db)?;
-                let job = db.checked(job_id, input.reader(), &src.key)?;
-                if job.state != "done" || job.fingerprint != src.fingerprint {
-                    return Err("JOB_STATE");
-                }
-                let mut files = Vec::new();
-                let mut total = 0u64;
-                for id in ids {
-                    let file = db.selected(job_id, id)?;
-                    file.view(input.reader()).map_err(block)?;
-                    total = total.checked_add(file.size).ok_or("NO_SPACE")?;
-                    files.push(file);
-                }
-                input.reserve(&folder, total).map_err(block)?;
-                let mut report = vec![];
-                for file in files {
-                    match export::recover(&input, &file, &folder) {
-                        Ok(r) => {
-                            report.push(json!({"name":r.name,"bytes":r.bytes,"sha256":r.sha256}))
-                        }
-                        Err(e) => {
-                            report.push(json!({"name":file.path,"error":block(e)}));
-                            break;
-                        }
-                    }
-                }
-                Ok(json!(report))
+                db.checked(job_id, &*src, &key)?;
+                Ok(json!(db.preview(job_id, id, &*src)?))
             }
-            Command::Image { source_id, resume } => {
-                let Some(folder) = app.dialog().file().blocking_pick_folder() else {
-                    return Ok(Value::Null);
-                };
-                let src = self.selected(source_id)?;
-                let input = RecoverySource::open(&src.input).map_err(block)?;
-                if evidence::fingerprint(input.reader(), &src.key)? != src.fingerprint {
-                    return Err("IDENTITY_CHANGED");
-                }
-                let dir = folder.into_path().map_err(|_| "INVALID_PATH")?;
-                Ok(json!(
-                    recovery_core::image::create(&input, &dir, resume).map_err(block)?
-                ))
+            Command::Report {
+                job_id,
+                format,
+                operator,
+            } => self.report(&app, job_id, &format, &operator),
+            Command::ExportHistory => self.export_history(&app),
+            Command::DeleteAll => Ok(json!(Store::open(&self.db)?.delete_all()?)),
+            Command::GetSettings => Ok(json!(self.settings()?)),
+            Command::SaveSettings { mut settings } => {
+                // Real erasure cannot be enabled from the interface (ADR 08).
+                settings.simulation_effacement = true;
+                settings.save(&self.config)?;
+                Ok(Value::Null)
             }
+            Command::CreateMigrationPlan {
+                source_id,
+                target,
+                accept_renames,
+            } => self.migration_plan(&app, source_id, &target, accept_renames),
+            Command::RunMigration => self.migration_run(&app),
+            Command::MigrationStep { step, phrase } => self.migration_step(&app, &step, &phrase),
+            Command::RequestErasePlan { source_id } => self.erase_plan(source_id),
         }
     }
 }
@@ -307,7 +353,10 @@ async fn request(app: AppHandle, message: Request) -> std::result::Result<Value,
     .map_err(|_| "WORKER")?;
     Ok(match response {
         Ok(data) => json!({"v":1,"id":id,"ok":true,"data":data}),
-        Err(code) => json!({"v":1,"id":id,"ok":false,"error":{"code":code}}),
+        Err(code) => {
+            let help = errors::guidance(code);
+            json!({"v":1,"id":id,"ok":false,"error":{"code":code,"message_fr":help.message_fr,"message_en":help.message_en,"action_fr":help.action_fr,"action_en":help.action_en}})
+        }
     })
 }
 
@@ -358,12 +407,36 @@ fn main() {
                 .write(true)
                 .open(dir.join("session.lock"))?;
             lock.try_lock()?;
+            // D5 p. 7 locations: one folder on Windows, XDG folders on Linux.
+            let (config_dir, log_dir) = if cfg!(windows) {
+                (dir.clone(), dir.join("logs"))
+            } else {
+                let home = app.path().home_dir()?;
+                (
+                    app.path().config_dir()?.join("monthe-recovery"),
+                    home.join(".local/state/monthe-recovery/logs"),
+                )
+            };
+            std::fs::create_dir_all(&config_dir)?;
+            let config = config_dir.join("config.toml");
+            // A damaged settings file falls back to the safe defaults.
+            let settings = Settings::load(&config).unwrap_or_default();
+            let journal = Journal::open(
+                &log_dir,
+                settings.masquer_chemins,
+                settings.conserver_journaux_jours,
+            )?;
+            let _ = journal.record("START", None);
             let db = dir.join("sessions.db");
             Store::open(&db)
                 .and_then(|s| s.interrupt())
                 .map_err(std::io::Error::other)?;
             app.manage(Desktop {
                 db,
+                config,
+                journal,
+                cancel: AtomicBool::new(false),
+                migration: Mutex::default(),
                 next: AtomicU64::new(1),
                 sources: Mutex::default(),
                 controls: Mutex::default(),

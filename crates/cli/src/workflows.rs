@@ -1,6 +1,6 @@
 //! Reports, migration and erase planning. Planning commands write nothing on the source.
 use recovery_core::{
-    block::{files::invalid, inventory, BlockError},
+    block::{files::invalid, inventory, BlockError, BlockSource, ImageSource},
     destination::RecoverySource,
 };
 use serde_json::{json, Value};
@@ -132,12 +132,28 @@ pub fn erase_plan(target: &str) -> Result<Value, BlockError> {
         };
         return Ok(describe(identity, hazards));
     }
-    let opened = privileged_helper::image::Images {
-        allow_writes: false,
-    }
-    .open(target)
-    .map_err(invalid)?;
-    Ok(describe(opened.identity, opened.hazards))
+    // Described from a read-only handle: the CLI never links the write assistant (SAFE-01).
+    let path = Path::new(target)
+        .canonicalize()
+        .map_err(|_| invalid("DEVICE_GONE"))?;
+    let source = ImageSource::open(&path, 512)?;
+    let identity = sanitize::Identity {
+        model: path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
+        serial: None,
+        size: source.len(),
+        sector: 512,
+        physical_sector: 512,
+        metadata: String::new(),
+    };
+    let hazards = sanitize::engine::Hazards {
+        read_only: path.metadata()?.permissions().readonly(),
+        ..Default::default()
+    };
+    Ok(describe(identity, hazards))
 }
 
 fn describe(identity: sanitize::Identity, hazards: sanitize::engine::Hazards) -> Value {

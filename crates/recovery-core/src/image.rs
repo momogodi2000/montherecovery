@@ -257,6 +257,16 @@ fn capture(
 
 /// Folder is a dedicated image case, never a user-selected output filename.
 pub fn create(source: &RecoverySource, folder: &Path, resume: bool) -> Result<Report> {
+    create_with(source, folder, resume, &mut |_| Ok(()))
+}
+
+/// `progress` receives the position; returning an error stops and keeps the resumable map.
+pub fn create_with(
+    source: &RecoverySource,
+    folder: &Path,
+    resume: bool,
+    progress: &mut dyn FnMut(u64) -> Result<()>,
+) -> Result<Report> {
     let len = source.reader().len();
     let required = if resume {
         len
@@ -279,6 +289,7 @@ pub fn create(source: &RecoverySource, folder: &Path, resume: bool) -> Result<Re
     let mut checked = std::time::Instant::now();
     destination.confirm(dir)?;
     capture(source.reader(), &source.identity_key(), dir, |offset| {
+        progress(offset)?;
         if checked.elapsed().as_secs() >= 30 || offset == len {
             destination.confirm(dir)?;
             checked = std::time::Instant::now();
