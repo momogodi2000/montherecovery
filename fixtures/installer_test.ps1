@@ -8,10 +8,19 @@ $key = 'HKLM:\SOFTWARE\Monthe Recovery'
 $marker = Join-Path $data 'installer-test.marker'
 $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 
-function Say($text) { Write-Output $text; if ($Log) { Add-Content -LiteralPath $Log -Value $text -Encoding utf8 } }
+$setupLog = Join-Path $env:TEMP 'monthe-setup.log'
+function Say($text) {
+    Write-Output $text
+    if ($Log) { Add-Content -LiteralPath $Log -Value $text -Encoding utf8 }
+    # CI logs need a sign-in; annotations do not.
+    if ($env:GITHUB_ACTIONS -and $text -match '^(FAIL|ERROR)') {
+        $tail = if (Test-Path $setupLog) { (Get-Content $setupLog -Tail 8) -join '%0A' }
+        Write-Output "::error::$text%0A$tail"
+    }
+}
 function Check($ok, $name) { if (-not $ok) { Say "FAIL $name"; throw $name }; Say "PASS $name" }
 function Invoke-Setup($extra) {
-    (Start-Process -FilePath $Setup -ArgumentList ($quiet + $extra) -Wait -PassThru).ExitCode
+    (Start-Process -FilePath $Setup -ArgumentList ($quiet + $extra + "/LOG=$setupLog") -Wait -PassThru).ExitCode
 }
 
 trap { Say "ERROR $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"; exit 1 }
