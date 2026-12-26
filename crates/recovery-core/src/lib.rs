@@ -6,6 +6,7 @@ pub mod destination;
 pub mod diagnose;
 pub mod errors;
 pub mod export;
+pub mod free;
 pub mod image;
 pub mod journal;
 pub mod manifest;

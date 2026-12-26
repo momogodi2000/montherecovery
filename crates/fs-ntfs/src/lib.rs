@@ -327,6 +327,27 @@ impl<'a> Table<'a> {
     }
 }
 
+/// Byte ranges of the unallocated clusters, from the `$Bitmap` file.
+pub fn free(src: &dyn BlockSource) -> Result<Vec<Extent>> {
+    let table = Table::open(src)?;
+    let record = table.get(6)?.ok_or(invalid("$Bitmap absent"))?;
+    let attrs = record.attrs()?;
+    let a = attrs
+        .into_iter()
+        .find(|a| le32(a, 0) == 0x80 && a[8] == 1 && a[9] == 0)
+        .ok_or(invalid("$Bitmap data"))?;
+    let (size, ranges) = table.layout.runs(a)?;
+    let count = table.layout.bytes / table.layout.cluster;
+    if size < count.div_ceil(8) || size > 64 << 20 {
+        return Err(invalid("$Bitmap size"));
+    }
+    let mut bits = vec![0; size as usize];
+    entry(size, ranges).view(src)?.read_at(0, &mut bits)?;
+    free_runs(count, table.layout.cluster, 0, |n| {
+        Ok(bits[(n / 8) as usize] & (1 << (n % 8)) == 0)
+    })
+}
+
 pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) -> Result<()> {
     let table = Table::open(src)?;
     for id in 16..table.map.size / table.layout.record as u64 {

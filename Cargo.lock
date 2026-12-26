@@ -60,6 +60,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "memchr",
+ "tempfile",
 ]
 
 [[package]]

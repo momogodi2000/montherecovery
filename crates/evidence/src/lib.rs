@@ -252,9 +252,13 @@ impl Store {
         .map_err(db)?;
         tx.commit().map_err(db)
     }
-    /// Remember which signature families a deep scan is limited to (none means all).
+    /// Remember which signature families a deep scan is limited to (none means all);
+    /// the extra word `free` limits it to unallocated space.
     pub fn restrict(&self, job: i64, types: &[String]) -> Result<()> {
-        if types.iter().any(|t| !carve::TYPES.contains(&t.as_str())) {
+        if types
+            .iter()
+            .any(|t| t != "free" && !carve::TYPES.contains(&t.as_str()))
+        {
             return Err("UNSUPPORTED_FEATURE");
         }
         if types.is_empty() {
@@ -293,6 +297,7 @@ impl Store {
         search: &str,
         ext: &str,
         sort: &str,
+        folder: &str,
         limit: u32,
     ) -> Result<Vec<Item>> {
         if limit == 0 || limit > 500 || search.len() > 512 || ext.len() > 16 || skip < 0 {
@@ -306,12 +311,30 @@ impl Store {
             "date" => "modified IS NULL,modified DESC,id",
             _ => return Err("BAD_REQUEST"),
         };
-        let sql = format!("SELECT {COLUMNS} FROM candidates c WHERE job_id=?1 AND (?2='' OR status=?2) AND instr(lower(name),lower(?3))>0 AND (?4='' OR lower(ext)=lower(?4)) ORDER BY {order} LIMIT ?5 OFFSET ?6");
+        let sql = format!("SELECT {COLUMNS} FROM candidates c WHERE job_id=?1 AND (?2='' OR status=?2) AND instr(lower(name),lower(?3))>0 AND (?4='' OR lower(ext)=lower(?4)) AND (?7='' OR substr(name,1,length(?7))=?7) ORDER BY {order} LIMIT ?5 OFFSET ?6");
         let mut q = self.0.prepare(&sql).map_err(db)?;
         let rows = q
-            .query_map(params![id, status, search, ext, limit, skip], item)
+            .query_map(params![id, status, search, ext, limit, skip, folder], item)
             .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
+    /// Folders holding results, as `a/b/` prefixes with their parents, sorted.
+    pub fn folders(&self, id: i64) -> Result<Vec<String>> {
+        let mut q = self
+            .0
+            .prepare("SELECT name FROM candidates WHERE job_id=?")
+            .map_err(db)?;
+        let names = q.query_map([id], |r| r.get::<_, String>(0)).map_err(db)?;
+        let mut out = std::collections::BTreeSet::new();
+        for name in names {
+            let name = name.map_err(db)?;
+            for (at, _) in name.match_indices('/') {
+                if out.len() < 2000 {
+                    out.insert(name[..=at].to_owned());
+                }
+            }
+        }
+        Ok(out.into_iter().collect())
     }
     pub fn page(
         &self,
@@ -537,11 +560,18 @@ impl Store {
             Ok(())
         };
         let result = if job.mode == "deep" {
-            carve::scan_selected(
+            let mut types = self.types(id)?;
+            let free = types
+                .iter()
+                .any(|t| t == "free")
+                .then(|| recovery_core::free::ranges(src));
+            types.retain(|t| t != "free");
+            carve::scan_within(
                 src,
                 1 << 20,
                 job.offset,
-                &self.types(id)?,
+                &types,
+                free.as_deref(),
                 |c| {
                     let valid = c.confidence == carve::Confidence::Validated;
                     add(Entry {

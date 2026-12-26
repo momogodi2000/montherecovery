@@ -93,8 +93,73 @@ mod tests {
     }
 }
 
+/// The OS formatter by absolute path with a fixed argument list. No shell, and the
+/// only caller-controlled argument is the validated label.
+#[cfg(all(feature = "device-format", target_os = "linux"))]
+fn formatter(fs: Filesystem, label: &str) -> std::io::Result<std::process::Command> {
+    use std::process::Command;
+    let mut cmd = match fs {
+        Filesystem::Fat32 => {
+            let mut c = Command::new("/usr/sbin/mkfs.fat");
+            // -I allows a whole device without a partition table.
+            c.args(["-I", "-F", "32", "-n", label]);
+            c
+        }
+        Filesystem::Exfat => {
+            let mut c = Command::new("/usr/sbin/mkfs.exfat");
+            c.args(["-L", label]);
+            c
+        }
+        Filesystem::Ext4 => {
+            let mut c = Command::new("/usr/sbin/mkfs.ext4");
+            c.args(["-F", "-q", "-L", label]);
+            c
+        }
+        Filesystem::Ntfs => return Err(std::io::ErrorKind::Unsupported.into()),
+    };
+    cmd.env_clear();
+    Ok(cmd)
+}
+
+/// Writes a new file system on a whole Linux block device named by the inventory.
+/// The caller has already applied the refusals and re-read the identity. The
+/// formatter itself refuses a mounted device. NOT validated on real hardware.
+#[cfg(all(
+    feature = "device-format",
+    feature = "device-write",
+    target_os = "linux"
+))]
+pub(crate) fn format_block_device(
+    id: &str,
+    fs: Filesystem,
+    label: &str,
+) -> Result<(), &'static str> {
+    use std::os::unix::fs::FileTypeExt;
+    if id.is_empty() || id.len() > 32 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err("INVALID_TARGET");
+    }
+    let path = format!("/dev/{id}");
+    if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_block_device()) {
+        return Err("INVALID_TARGET");
+    }
+    let done = formatter(fs, label)
+        .map_err(|_| "UNSUPPORTED_FEATURE")?
+        .arg(&path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map_err(|_| "FORMAT_FAILED")?;
+    if !done.success() {
+        return Err("FORMAT_FAILED");
+    }
+    std::fs::File::open(&path)
+        .and_then(|f| f.sync_all())
+        .map_err(|_| "FORMAT_FAILED")
+}
+
 /// Format only a newly allocated temporary laboratory image. A caller cannot
-/// choose a device name or an existing file. No physical formatter is exported.
+/// choose a device name or an existing file.
 #[cfg(all(feature = "device-format", target_os = "linux"))]
 pub fn laboratory_format(
     fs: Filesystem,
@@ -103,7 +168,7 @@ pub fn laboratory_format(
 ) -> std::io::Result<tempfile::NamedTempFile> {
     use std::{
         io::{Error, ErrorKind},
-        process::{Command, Stdio},
+        process::Stdio,
     };
     let plan = Format {
         filesystem: fs,
@@ -118,28 +183,9 @@ pub fn laboratory_format(
     let file = tempfile::NamedTempFile::new()?;
     file.as_file().set_len(128 << 20)?;
     file.as_file().try_lock().map_err(Error::other)?;
-    let mut cmd = match fs {
-        Filesystem::Fat32 => {
-            let mut c = Command::new("/usr/sbin/mkfs.fat");
-            c.args(["-F", "32", "-n", label]);
-            c
-        }
-        Filesystem::Exfat => {
-            let mut c = Command::new("/usr/sbin/mkfs.exfat");
-            c.args(["-L", label]);
-            c
-        }
-        Filesystem::Ext4 => {
-            let mut c = Command::new("/usr/sbin/mkfs.ext4");
-            c.args(["-q", "-L", label]);
-            c
-        }
-        Filesystem::Ntfs => return Err(ErrorKind::Unsupported.into()),
-    };
     // Pin the actual anonymous file description across exec via standard input.
-    let outcome = cmd
+    let outcome = formatter(fs, label)?
         .arg("/proc/self/fd/0")
-        .env_clear()
         .stdin(Stdio::from(file.as_file().try_clone()?))
         .status()?;
     if !outcome.success() {
@@ -147,6 +193,39 @@ pub fn laboratory_format(
     }
     file.as_file().sync_all()?;
     Ok(file)
+}
+
+/// Run by fixtures/virtual_write.sh on a loop device that the script has just created.
+#[cfg(all(
+    test,
+    feature = "device-format",
+    feature = "device-write",
+    target_os = "linux"
+))]
+#[test]
+#[ignore = "needs a disposable loop device in MONTHE_TEST_LOOP"]
+fn format_a_new_loop_device() {
+    use std::os::unix::fs::FileExt;
+    let path = std::env::var("MONTHE_TEST_LOOP").unwrap();
+    let id = path.strip_prefix("/dev/").unwrap();
+    assert!(id.starts_with("loop") && std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true"));
+    for (fs, pos, magic) in [
+        (Filesystem::Fat32, 82, b"FAT32".as_slice()),
+        (Filesystem::Exfat, 3, b"EXFAT"),
+        (Filesystem::Ext4, 1080, b"\x53\xef"),
+    ] {
+        format_block_device(id, fs, "LAB").unwrap();
+        let mut block = vec![0; magic.len()];
+        std::fs::File::open(&path)
+            .unwrap()
+            .read_exact_at(&mut block, pos)
+            .unwrap();
+        assert_eq!(block, magic);
+    }
+    assert_eq!(
+        format_block_device("../etc", Filesystem::Ext4, "LAB"),
+        Err("INVALID_TARGET")
+    );
 }
 
 #[cfg(all(test, feature = "device-format", target_os = "linux"))]

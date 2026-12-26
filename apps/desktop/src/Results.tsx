@@ -61,6 +61,8 @@ export function Results({
   const [ext, type] = useState("");
   const [sort, order] = useState("");
   const [offset, turn] = useState(0);
+  const [folder, open] = useState("");
+  const [folders, known] = useState<string[]>([]);
   const [receipts, report] = useState<Receipt[]>([]);
   const [preview, show] = useState<{ name: string; value: Preview }>();
   const [operator, sign] = useState("");
@@ -74,6 +76,7 @@ export function Results({
       search: query,
       ext,
       sort,
+      folder,
       after,
       limit,
     });
@@ -90,7 +93,13 @@ export function Results({
       live = false;
       clearTimeout(timer);
     };
-  }, [job.id, status, query, ext, sort, offset, job.count, job.state]);
+  }, [job.id, status, query, ext, sort, folder, offset, job.count, job.state]);
+  useEffect(() => {
+    if (job.mode === "quick" && !running)
+      rpc<string[]>("list_folders", { job_id: job.id })
+        .then(known)
+        .catch(handle);
+  }, [job.id, job.count, job.state]);
   const from = (set: (v: string) => void) => (value: string) => {
     set(value);
     turn(0);
@@ -197,6 +206,24 @@ export function Results({
             </option>
           ))}
         </select>
+        {folders.length > 0 && (
+          <select
+            aria-label={t("Dossier", "Folder")}
+            value={folder}
+            onChange={(e) => from(open)(e.target.value)}
+          >
+            <option value="">{t("Tous les dossiers", "All folders")}</option>
+            {folders.map((path) => {
+              const parts = path.split("/").slice(0, -1);
+              return (
+                <option key={path} value={path}>
+                  {"\u00a0\u00a0".repeat(parts.length - 1)}
+                  {parts[parts.length - 1]}
+                </option>
+              );
+            })}
+          </select>
+        )}
         <select
           aria-label={t("Trier par", "Sort by")}
           value={sort}

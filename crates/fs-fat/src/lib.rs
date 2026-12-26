@@ -157,7 +157,8 @@ fn long_name(entries: &[[u8; 32]], short: &[u8]) -> Option<String> {
     }
     String::from_utf16(&words).ok()
 }
-pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) -> Result<()> {
+/// The verified boot record and allocation geometry of a FAT32 volume.
+fn open(src: &dyn BlockSource) -> Result<([u8; 512], Layout<'_>)> {
     let mut b = [0; 512];
     src.read_at(0, &mut b)?;
     let ss = block_io::geometry(le16(&b, 11).into())?;
@@ -193,6 +194,27 @@ pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) ->
         exfat: false,
     };
     fs.validate(total)?;
+    Ok((b, fs))
+}
+/// Byte ranges of the unallocated clusters.
+pub fn free(src: &dyn BlockSource) -> Result<Vec<Extent>> {
+    let (_, fs) = open(src)?;
+    let mut table = vec![0; 1 << 20];
+    let mut loaded = u64::MAX;
+    free_runs(fs.count.into(), fs.cluster, fs.heap, |n| {
+        let at = (n + 2) * 4;
+        let page = at >> 20;
+        if page != loaded {
+            let start = page << 20;
+            let len = (fs.fat_bytes - start).min(1 << 20) as usize;
+            fs.src.read_at(fs.fat + start, &mut table[..len])?;
+            loaded = page;
+        }
+        Ok(le32(&table, (at & 0xf_ffff) as usize) & 0x0fff_ffff == 0)
+    })
+}
+pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) -> Result<()> {
+    let (b, fs) = open(src)?;
     let mut pending = vec![(le32(&b, 44), String::new())];
     let mut visited = HashSet::new();
     while let Some((root, path)) = pending.pop() {

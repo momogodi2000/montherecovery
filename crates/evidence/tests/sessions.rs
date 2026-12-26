@@ -79,3 +79,18 @@ fn interrupted_checkpoint_replay_is_idempotent() {
         .run(next, &disk, "2", &AtomicU8::new(0), |_, _| {})
         .is_err());
 }
+
+#[test]
+fn free_space_only_reads_an_unknown_medium_entirely() {
+    let dir = tempfile::tempdir().unwrap();
+    let disk = fixture();
+    let store = Store::open(&dir.path().join("sessions.db")).unwrap();
+    let id = store.create(&disk, "k", "deep").unwrap();
+    store.restrict(id, &["free".into(), "pdf".into()]).unwrap();
+    store
+        .run(id, &disk, "k", &AtomicU8::new(0), |_, _| {})
+        .unwrap();
+    // No allocation map can be read, so nothing may be skipped.
+    assert_eq!(store.jobs().unwrap()[0].count, 3);
+    assert!(store.folders(id).unwrap().is_empty());
+}

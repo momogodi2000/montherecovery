@@ -61,7 +61,8 @@ fn check_set(bytes: &[u8], deleted: bool) -> bool {
     sum == le16(bytes, 2)
 }
 
-pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) -> Result<()> {
+/// Boot record, geometry, root directory and allocation bitmap of an exFAT volume.
+fn open(src: &dyn BlockSource) -> Result<(Vec<u8>, Layout<'_>, Entry)> {
     let b = select_boot(src)?;
     let ss = 1u64 << b[108];
     if b[109] > 25 - b[108] || b[110] != 1 || le32(&b, 80) < 24 || le16(&b, 104) != 0x100 {
@@ -104,6 +105,23 @@ pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) ->
         reason: "bitmap",
         extents: fs.chain(le32(bitmap, 20), size, false, false, |_| Ok(true))?,
     };
+    Ok((b, fs, map))
+}
+/// Byte ranges of the unallocated clusters.
+pub fn free(src: &dyn BlockSource) -> Result<Vec<Extent>> {
+    let (_, fs, map) = open(src)?;
+    let mut bits = vec![0; usize::try_from(map.size).map_err(|_| invalid("bitmap size"))?];
+    if bits.len() > 64 << 20 {
+        return Err(invalid("bitmap size"));
+    }
+    map.view(src)?.read_at(0, &mut bits)?;
+    free_runs(fs.count.into(), fs.cluster, fs.heap, |n| {
+        Ok(bits[(n / 8) as usize] & (1 << (n % 8)) == 0)
+    })
+}
+pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) -> Result<()> {
+    let (b, fs, map) = open(src)?;
+    let root = le32(&b, 96);
     let view = map.view(src)?;
     let allocated = |c: u32| -> Result<bool> {
         let mut byte = [0];

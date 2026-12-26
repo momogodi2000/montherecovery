@@ -48,7 +48,11 @@ pub fn health(_id: &str) -> &'static str {
 
 /// Keeps the computer from sleeping while the value lives, on the thread that made it.
 #[must_use]
-pub struct Awake(());
+pub struct Awake {
+    /// Linux: an inhibitor lock held by a child process until it is killed.
+    #[cfg(target_os = "linux")]
+    lock: Option<std::process::Child>,
+}
 impl Awake {
     #[cfg(windows)]
     pub fn new() -> Self {
@@ -57,12 +61,26 @@ impl Awake {
         };
         // SAFETY: takes flags only and affects the calling thread's power request.
         unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
-        Self(())
+        Self {}
     }
-    /// Not available without a desktop session service; the system policy applies.
-    #[cfg(not(windows))]
+    /// Without systemd the system's own sleep policy applies.
+    #[cfg(target_os = "linux")]
     pub fn new() -> Self {
-        Self(())
+        use std::process::{Command, Stdio};
+        // `cat` ends by itself when our end of its input closes, even after a crash.
+        let lock = Command::new("/usr/bin/systemd-inhibit")
+            .args(["--what=sleep:idle", "--who=Monthe Recovery"])
+            .args(["--why=Long operation", "/bin/cat"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok();
+        Self { lock }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    pub fn new() -> Self {
+        Self {}
     }
 }
 impl Default for Awake {
@@ -70,12 +88,19 @@ impl Default for Awake {
         Self::new()
     }
 }
-#[cfg(windows)]
 impl Drop for Awake {
     fn drop(&mut self) {
-        use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS};
-        // SAFETY: as above; clears this thread's request.
-        unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS};
+            // SAFETY: as above; clears this thread's request.
+            unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(mut child) = self.lock.take() {
+            drop(child.stdin.take());
+            let _ = child.wait();
+        }
     }
 }
 

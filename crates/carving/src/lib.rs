@@ -146,6 +146,20 @@ pub fn scan_selected(
     window: usize,
     start: u64,
     types: &[String],
+    emit: impl FnMut(Candidate) -> Result<(), BlockError>,
+    checkpoint: impl FnMut(u64) -> Result<(), BlockError>,
+) -> Result<(), BlockError> {
+    scan_within(src, window, start, types, None, emit, checkpoint)
+}
+
+/// Like [`scan_selected`], keeping only signatures that start inside `ranges`
+/// (sorted, disjoint). Windows holding none are not even read.
+pub fn scan_within(
+    src: &dyn BlockSource,
+    window: usize,
+    start: u64,
+    types: &[String],
+    ranges: Option<&[(u64, u64)]>,
     mut emit: impl FnMut(Candidate) -> Result<(), BlockError>,
     mut checkpoint: impl FnMut(u64) -> Result<(), BlockError>,
 ) -> Result<(), BlockError> {
@@ -169,10 +183,11 @@ pub fn scan_selected(
         SQLITE,
         b"7z\xbc\xaf\x27\x1c",
         b"Rar!\x1a\x07\x01\x00",
+        b"Rar!\x1a\x07\x00",
     ]
     .map(memchr::memmem::Finder::new);
     let family = [
-        "png", "jpg", "pdf", "zip", "gif", "gif", "mp4", "riff", "sqlite", "7z", "rar",
+        "png", "jpg", "pdf", "zip", "gif", "gif", "mp4", "riff", "sqlite", "7z", "rar", "rar",
     ];
     let wanted = family.map(|f| types.is_empty() || types.iter().any(|t| t == f));
     let mut pos = start;
@@ -180,7 +195,13 @@ pub fn scan_selected(
     let mut markers = document::Markers::default();
     while pos < src.len() {
         let n = (src.len() - pos).min(window as u64) as usize;
-        src.read_at(pos, &mut buf[..n])?;
+        let skip = ranges.is_some_and(|r| {
+            let at = r.partition_point(|&(_, end)| end <= pos);
+            r.get(at).is_none_or(|&(begin, _)| begin >= pos + n as u64)
+        });
+        if !skip {
+            src.read_at(pos, &mut buf[..n])?;
+        }
         let step = if pos + n as u64 == src.len() {
             n
         } else {
@@ -188,8 +209,8 @@ pub fn scan_selected(
         };
         // Merge one match per signature. SIMD search handles sparse windows and
         // advancing by a single byte retains overlapping JPEG markers.
-        let data = &buf[..n];
-        let mut hits: [Option<usize>; 11] =
+        let data = if skip { &[][..] } else { &buf[..n] };
+        let mut hits: [Option<usize>; 12] =
             std::array::from_fn(|i| wanted[i].then(|| patterns[i].find(data)).flatten());
         while let Some((kind, at)) = hits
             .iter()
@@ -203,6 +224,12 @@ pub fn scan_selected(
                 continue;
             }
             let offset = pos + at as u64;
+            if ranges.is_some_and(|r| {
+                let at = r.partition_point(|&(_, end)| end <= offset);
+                r.get(at).is_none_or(|&(begin, _)| begin > offset)
+            }) {
+                continue;
+            }
             let (ext, (len, confidence)) = match kind {
                 0 => ("png", png(src, offset)?),
                 1 => ("jpg", jpeg(src, offset)?),
@@ -234,11 +261,12 @@ pub fn scan_selected(
                     }
                     continue;
                 }
-                8..=10 => {
+                8..=11 => {
                     let (ext, found) = match kind {
                         8 => ("sqlite", containers::sqlite(src, offset)?),
                         9 => ("7z", containers::seven_zip(src, offset)?),
-                        _ => ("rar", containers::rar5(src, offset)?),
+                        10 => ("rar", containers::rar5(src, offset)?),
+                        _ => ("rar", containers::rar4(src, offset)?),
                     };
                     if let Some((len, confidence)) = found {
                         emit(Candidate {

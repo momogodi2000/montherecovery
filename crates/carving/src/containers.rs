@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! RIFF, SQLite, 7z and RAR 5. Only declared structure and checksums are read.
+//! RIFF, SQLite, 7z, RAR 4 and RAR 5. Only declared structure and checksums are read.
 use super::{Confidence, MAX_FILE};
 use block_io::{crc32, le32, BlockError, BlockSource};
 
@@ -163,6 +163,50 @@ pub(crate) fn rar5(src: &dyn BlockSource, start: u64) -> Result<Found, BlockErro
         }
         if pos >= room {
             break;
+        }
+    }
+    Ok(Some((pos.min(room), Confidence::Partial)))
+}
+
+/// RAR 4: each block header carries the low half of its CRC-32; a terminator ends it.
+pub(crate) fn rar4(src: &dyn BlockSource, start: u64) -> Result<Found, BlockError> {
+    let mut pos = 7u64;
+    let room = (src.len() - start).min(MAX_FILE);
+    for count in 0..100_000 {
+        let partial = |end: u64| Ok((count > 0).then_some((end.min(room), Confidence::Partial)));
+        if pos + 7 > room {
+            return partial(room);
+        }
+        let Some(head) = read::<7>(src, start + pos)? else {
+            return partial(room);
+        };
+        let (kind, flags) = (head[2], u16::from_le_bytes([head[3], head[4]]));
+        let size = u64::from(u16::from_le_bytes([head[5], head[6]]));
+        if !(0x72..=0x7b).contains(&kind) || size < 7 || pos + size > room {
+            return partial(pos);
+        }
+        let mut data = vec![0; size as usize];
+        src.read_at(start + pos, &mut data)?;
+        if crc32(&data[2..]) as u16 != u16::from_le_bytes([head[0], head[1]]) {
+            return partial(pos);
+        }
+        let mut body = 0;
+        if flags & 0x8000 != 0 {
+            if size < 11 {
+                return partial(pos);
+            }
+            body = u64::from(le32(&data, 7));
+            // Large files keep the high half of the packed size further on.
+            if kind == 0x74 && flags & 0x100 != 0 {
+                if size < 36 {
+                    return partial(pos);
+                }
+                body |= u64::from(le32(&data, 32)) << 32;
+            }
+        }
+        pos = pos.saturating_add(size).saturating_add(body);
+        if kind == 0x7b {
+            return Ok(Some((pos.min(room), Confidence::Validated)));
         }
     }
     Ok(Some((pos.min(room), Confidence::Partial)))

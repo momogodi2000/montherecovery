@@ -105,3 +105,30 @@ pub fn utc(seconds: i64) -> Option<String> {
         .format(&time::format_description::well_known::Rfc3339)
         .ok()
 }
+
+/// Merges the clusters reported free into byte ranges. `first` is the offset of cluster zero.
+pub fn free_runs(
+    count: u64,
+    cluster: u64,
+    first: u64,
+    mut free: impl FnMut(u64) -> Result<bool>,
+) -> Result<Vec<Extent>> {
+    let mut out: Vec<Extent> = vec![];
+    for n in 0..count {
+        if !free(n)? {
+            continue;
+        }
+        let offset = first + n * cluster;
+        match out.last_mut().filter(|e| e.offset + e.bytes == offset) {
+            Some(last) => last.bytes += cluster,
+            None => out.push(Extent {
+                offset,
+                bytes: cluster,
+            }),
+        }
+        if out.len() > 4_000_000 {
+            return Err(invalid("free space too fragmented"));
+        }
+    }
+    Ok(out)
+}

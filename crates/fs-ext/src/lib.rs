@@ -292,6 +292,44 @@ impl Tree<'_> {
     }
 }
 
+/// Byte ranges of the unallocated blocks, from the group bitmaps.
+pub fn free(src: &dyn BlockSource) -> Result<Vec<Extent>> {
+    let fs = Fs::open(src)?;
+    let mut s = [0; 1024];
+    src.read_at(1024, &mut s)?;
+    let (first, per_group) = (u32at(&s, 20), u32at(&s, 32));
+    if per_group > fs.block * 8 {
+        return Err(invalid("EXT4 group size"));
+    }
+    let mut bits = vec![0; fs.block as usize];
+    let mut loaded = u64::MAX;
+    let mut uninit = false;
+    free_runs(fs.blocks - first, fs.block, first * fs.block, |n| {
+        let group = n / per_group;
+        if group != loaded {
+            let mut desc = vec![0; fs.descriptor];
+            fs.read(fs.table + group * fs.descriptor as u64, &mut desc)?;
+            // An uninitialised group has no written bitmap: read all of it.
+            uninit = le16(&desc, 18) & 2 != 0;
+            if !uninit {
+                let high = if fs.descriptor == 64 {
+                    u32at(&desc, 32) << 32
+                } else {
+                    0
+                };
+                let at = u32at(&desc, 0) | high;
+                if at == 0 || at >= fs.blocks {
+                    return Err(invalid("block bitmap"));
+                }
+                fs.read(at * fs.block, &mut bits)?;
+            }
+            loaded = group;
+        }
+        let bit = n % per_group;
+        Ok(uninit || bits[(bit / 8) as usize] & (1 << (bit % 8)) == 0)
+    })
+}
+
 pub fn list(src: &dyn BlockSource, emit: &mut dyn FnMut(Entry) -> Result<()>) -> Result<()> {
     let fs = Fs::open(src)?;
     let mut pending = vec![(2u32, String::new())];

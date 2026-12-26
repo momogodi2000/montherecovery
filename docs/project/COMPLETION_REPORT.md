@@ -10,6 +10,8 @@ Details and counts: [QA_REPORT.md](QA_REPORT.md). Plan with check boxes: [PLAN_V
 - Windows installer and `.deb`: compiled and install-tested on clean CI runners.
 
 ## 2. Implemented but not fully validated
+- Free-space-only scan (checked on FAT32, exFAT, NTFS and two EXT4 images: no live file in the free ranges), folder filter, RAR 4.
+- Linux keep awake; Linux device formatting and overwrite (CI loop device only).
 - UAC / polkit unlock of a physical drive (no interactive test).
 - Drive health, keep awake, completion attention, support bundle, dark theme, shortcuts.
 - AppImage (built, never launched).
@@ -17,13 +19,11 @@ Details and counts: [QA_REPORT.md](QA_REPORT.md). Plan with check boxes: [PLAN_V
 - Legal documents (no legal review).
 
 ## 3. Partially implemented
-- `App.tsx` split: results, types, about and first-run are separate; other screens are not.
-- Results: names show paths; there is no folder tree view.
 - Screenshots: none of an export (one physical disk), of the wizard's last page, or of Linux.
 
 ## 4. Not implemented
-- Real logical formatting of a device (EFF-01) and virtual-disk tests of formatting and erasure. Only the simulation and a Linux laboratory formatter on temporary images exist. Writing disk-destroying code that cannot be run and observed here was left out.
-- Free-space-only scan (needs allocation maps). RAR 4. Keep awake and drive health on Linux.
+- Real formatting on Windows (only a Linux path exists, compiled out of releases, exercised on a CI loop device).
+- Drive health on Linux.
 
 ## 5. Blocked by the environment
 Linux desktop session; second physical disk; code-signing certificate; legal and independent security review; Windows 10 machine.

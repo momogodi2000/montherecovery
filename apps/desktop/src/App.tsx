@@ -7,6 +7,8 @@ import { Format } from "./Format";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
 import { About } from "./About";
+import { HistoryActions } from "./History";
+import { Home } from "./Home";
 import { Results } from "./Results";
 import { Types } from "./Types";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -585,34 +587,7 @@ function App() {
           )}
           {page === "home" && (
             <>
-              <p>
-                {t(
-                  "Vos fichiers, votre disque, vos décisions.",
-                  "Your files, your drive, your decisions.",
-                )}
-              </p>
-              <div className="cards">
-                {actions.map(({ id, icon: Icon, desc, link }) => (
-                  <button key={id} onClick={() => go(id)}>
-                    <span className="symbol">
-                      <Icon />
-                    </span>
-                    <strong>{names[id]}</strong>
-                    <span>{desc}</span>
-                    <b>
-                      {link}
-                      <ArrowRight />
-                    </b>
-                  </button>
-                ))}
-              </div>
-              <div className="note">
-                <ShieldCheck />
-                {t(
-                  "La récupération lit uniquement la source. Pour exporter vos fichiers, préparez un autre disque physique.",
-                  "Recovery only reads the source. Have a separate physical disk ready for export.",
-                )}
-              </div>
+              <Home t={t} names={names} actions={actions} go={go} />
               {sessions(false)}
             </>
           )}
@@ -620,130 +595,16 @@ function App() {
           {page === "history" && (
             <>
               {sessions(true)}
-              <div className="row buttons">
-                <button
-                  onClick={() =>
-                    task(async () => {
-                      const r = await rpc<{
-                        ok: number;
-                        changed: string[];
-                        missing: string[];
-                        rejected: number;
-                      } | null>("verify_export");
-                      if (r)
-                        notify(
-                          `${t("Conformes", "Matching")}: ${r.ok} · ${t("modifiés", "changed")}: ${r.changed.join(", ") || 0} · ${t("absents", "missing")}: ${r.missing.join(", ") || 0} · ${t("lignes refusées", "rejected lines")}: ${r.rejected}`,
-                        );
-                    })
-                  }
-                >
-                  {t("Vérifier un export", "Verify an export")}
-                </button>
-                <button onClick={() => task(() => rpc("export_history"))}>
-                  {t("Exporter l’historique", "Export history")}
-                </button>
-                <button
-                  disabled={!jobs.length}
-                  onClick={() =>
-                    task(async () => {
-                      if (
-                        window.confirm(
-                          t(
-                            "Supprimer tout l’historique local ?",
-                            "Delete all local history?",
-                          ),
-                        )
-                      ) {
-                        await rpc("delete_all");
-                        await refresh();
-                      }
-                    })
-                  }
-                >
-                  <Trash2 />
-                  {t("Tout supprimer", "Delete all")}
-                </button>
-              </div>
-              {settings && (
-                <section className="sheet">
-                  <h2>{t("Réglages", "Settings")}</h2>
-                  <label>
-                    {t(
-                      "Ressources utilisées pour les analyses",
-                      "Scan resource use",
-                    )}
-                    <select
-                      value={settings.resource_mode ?? "eco"}
-                      onChange={(e) =>
-                        configure({
-                          ...settings,
-                          resource_mode: e.target
-                            .value as Settings["resource_mode"],
-                        })
-                      }
-                    >
-                      <option value="eco">
-                        {t("Éco · priorité réduite", "Eco · lower priority")}
-                      </option>
-                      <option value="normal">Normal</option>
-                      <option value="fast">
-                        {t(
-                          "Rapide · aperçus plus grands",
-                          "Fast · larger previews",
-                        )}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={settings.masquer_chemins}
-                      onChange={(e) =>
-                        configure({
-                          ...settings,
-                          masquer_chemins: e.target.checked,
-                        })
-                      }
-                    />
-                    {t(
-                      "Masquer les chemins dans les journaux et rapports",
-                      "Mask paths in logs and reports",
-                    )}
-                  </label>
-                  <label>
-                    {t("Conserver les journaux (jours)", "Keep logs (days)")}{" "}
-                    <input
-                      type="number"
-                      min={0}
-                      max={3650}
-                      value={settings.conserver_journaux_jours}
-                      onChange={(e) =>
-                        configure({
-                          ...settings,
-                          conserver_journaux_jours: Number(e.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <button
-                    onClick={() =>
-                      task(async () => {
-                        await rpc("save_settings", {
-                          settings: { ...settings, langue: en ? "en" : "fr" },
-                        });
-                        notify(
-                          t(
-                            "Réglages enregistrés. Ils s’appliquent aux journaux au prochain démarrage.",
-                            "Settings saved. Log settings apply at next start.",
-                          ),
-                        );
-                      })
-                    }
-                  >
-                    {t("Enregistrer", "Save")}
-                  </button>
-                </section>
-              )}
+              <HistoryActions
+                t={t}
+                en={en}
+                empty={!jobs.length}
+                settings={settings}
+                configure={configure}
+                task={task}
+                refresh={refresh}
+                notify={notify}
+              />
             </>
           )}
           {workspace && !current && (

@@ -24,11 +24,12 @@ Lisez le diagnostic : lisible, incompatible, corrompu, chiffré, défaillant ou 
 
 ## Analyser
 - **Analyse rapide** : lit le système de fichiers (FAT32, exFAT, NTFS, EXT4) ; noms et dates conservés.
-- **Analyse profonde** : cherche des signatures : PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 5. Les noms sont perdus et les fichiers de plus de 64 Mio sont coupés. Ne cochez que les types utiles pour aller plus vite.
+- **Analyse profonde** : cherche des signatures : PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 4 et 5. Les noms sont perdus et les fichiers de plus de 64 Mio sont coupés. Ne cochez que les types utiles pour aller plus vite.
+- **Espace libre seulement** (dans les types de l’analyse profonde) ignore les fichiers encore présents, sur FAT32, exFAT, NTFS et EXT4. Un volume dont la carte d’allocation est illisible est analysé en entier.
 - Une analyse peut être mise en pause, annulée et reprise avec la même source. Trois modes de ressources dans les réglages : **Éco** (défaut, priorité réduite), **Normal** et **Rapide** (aperçus plus grands).
 
 ## Choisir et prévisualiser
-Recherchez par nom ; filtrez par état et type ; triez par nom, taille ou date ; **Tout sélectionner** prend jusqu’à 500 résultats. L’espace nécessaire est affiché. **Aperçu** montre du texte, de l’hexadécimal ou une vignette ; rien n’est exécuté.
+Recherchez par nom ; filtrez par état, type et, après une analyse rapide, dossier ; triez par nom, taille ou date ; **Tout sélectionner** prend jusqu’à 500 résultats. L’espace nécessaire est affiché. **Aperçu** montre du texte, de l’hexadécimal ou une vignette ; rien n’est exécuté.
 
 | État | Signification |
 |---|---|

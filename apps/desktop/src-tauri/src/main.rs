@@ -120,6 +120,11 @@ enum Command {
         sort: String,
         #[serde(default)]
         ext: String,
+        #[serde(default)]
+        folder: String,
+    },
+    ListFolders {
+        job_id: i64,
     },
     ExportSelection {
         source_id: u64,
@@ -401,9 +406,15 @@ impl Desktop {
                 limit,
                 sort,
                 ext,
+                folder,
             } => Ok(json!(self.reads.lock().map_err(|_| "BUSY")?.page_sorted(
-                job_id, after, &status, &search, &ext, &sort, limit
+                job_id, after, &status, &search, &ext, &sort, &folder, limit
             )?)),
+            Command::ListFolders { job_id } => Ok(json!(self
+                .reads
+                .lock()
+                .map_err(|_| "BUSY")?
+                .folders(job_id)?)),
             Command::ExportSelection {
                 source_id,
                 job_id,

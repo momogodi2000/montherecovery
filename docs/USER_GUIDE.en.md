@@ -24,11 +24,12 @@ Read the diagnosis: readable, incompatible, corrupted, encrypted, failing or not
 
 ## Scan
 - **Quick scan** reads the file system (FAT32, exFAT, NTFS, EXT4): names and dates are kept.
-- **Deep scan** searches file signatures: PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 5. Names are lost and files over 64 MiB are cut. Choose only the types you need to go faster.
+- **Deep scan** searches file signatures: PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 4 and 5. Names are lost and files over 64 MiB are cut. Choose only the types you need to go faster.
+- **Free space only** (in the deep-scan types) skips files that still exist, on FAT32, exFAT, NTFS and EXT4. A volume whose allocation map cannot be read is scanned entirely.
 - A scan can be paused, cancelled and resumed with the same source. Settings offer three resource modes: **Eco** (default, lower priority), **Normal** and **Fast** (larger previews).
 
 ## Choose and preview
-Search by name; filter by status and type; sort by name, size or date; **Select all** takes up to 500 results. The space needed is shown. **Preview** shows text, hexadecimal or a small thumbnail; nothing is executed.
+Search by name; filter by status, type and, after a quick scan, folder; sort by name, size or date; **Select all** takes up to 500 results. The space needed is shown. **Preview** shows text, hexadecimal or a small thumbnail; nothing is executed.
 
 | Status | Meaning |
 |---|---|

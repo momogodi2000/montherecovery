@@ -16,7 +16,7 @@ An image gives repeatable results and spares a failing drive. A hardware write b
 MBR and GPT partition tables are read. RAID, LVM, encrypted volumes and macOS file systems are not supported.
 
 ## Carving
-Signatures are checked against the file's own structure (chunk CRCs, markers, box sizes, header checksums). Carving assumes the file is contiguous: fragmented files come out partial or wrong. Limit: 64 MiB per file. RAR 4 is not recognised. A whole disk is scanned, allocated space included, so existing files appear too.
+Signatures are checked against the file's own structure (chunk CRCs, markers, box sizes, header checksums). Carving assumes the file is contiguous: fragmented files come out partial or wrong. Limit: 64 MiB per file. By default the whole disk is scanned, so existing files appear too; choose **Free space only** to skip allocated space (FAT32, exFAT, NTFS, EXT4).
 
 ## Integrity
 Export reads each copy back and compares SHA-256, then writes `SHA256SUMS`. Imaging records coverage and digest in `report.json`. A digest of a damaged source proves only what was read; compare with a known reference when you have one.

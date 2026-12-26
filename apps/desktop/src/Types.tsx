@@ -11,7 +11,7 @@ export const FAMILIES: [string, string][] = [
   ["riff", "WAV · AVI"],
   ["sqlite", "SQLite"],
   ["7z", "7z"],
-  ["rar", "RAR 5"],
+  ["rar", "RAR 4 · 5"],
 ];
 
 /** Limit a deep scan to some families: faster, and fewer false positives. */
@@ -28,8 +28,25 @@ export function Types({
     <details>
       <summary>
         {t("Types recherchés par l’analyse profonde", "Deep scan file types")} ·{" "}
-        {chosen.length || t("tous", "all")}
+        {chosen.filter((k) => k !== "free").length || t("tous", "all")}
       </summary>
+      <label>
+        <input
+          type="checkbox"
+          checked={chosen.includes("free")}
+          onChange={(e) =>
+            change(
+              e.target.checked
+                ? [...chosen, "free"]
+                : chosen.filter((k) => k !== "free"),
+            )
+          }
+        />
+        {t(
+          "Espace libre seulement (FAT32, exFAT, NTFS, EXT4 ; plus rapide)",
+          "Free space only (FAT32, exFAT, NTFS, EXT4; faster)",
+        )}
+      </label>
       <div className="row buttons">
         {FAMILIES.map(([id, name]) => (
           <label key={id}>

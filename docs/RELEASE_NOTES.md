@@ -5,7 +5,7 @@
 - Windows setup wizard and Linux `.deb` / AppImage.
 - Separate read-only assistant for physical drives; restricted preview process.
 - First-run guide, About screen with legal documents, diagnostics file.
-- Deep-scan type selection; WAV, AVI, SQLite, 7z and RAR 5 signatures.
+- Deep-scan type selection; WAV, AVI, SQLite, 7z, RAR 4 and RAR 5 signatures; free-space-only deep scan; folder filter.
 - Result filters and sorting, folder structure on export, `SHA256SUMS` and export verification.
 - Drive health (Windows), keep awake (Windows), dark theme, shortcuts.
 - Lower CPU and memory use; see docs/technical/PERFORMANCE.md.
@@ -16,7 +16,7 @@ Not signed, not validated on real hardware. Real erasure and formatting are disa
 - Assistant d’installation Windows et paquets Linux `.deb` / AppImage.
 - Assistant séparé en lecture seule pour les disques ; aperçu dans un processus restreint.
 - Guide de premier lancement, écran À propos avec documents juridiques, fichier de diagnostic.
-- Choix des types de l’analyse profonde ; signatures WAV, AVI, SQLite, 7z et RAR 5.
+- Choix des types de l’analyse profonde ; signatures WAV, AVI, SQLite, 7z, RAR 4 et 5 ; analyse de l’espace libre seulement ; filtre par dossier.
 - Filtres et tri des résultats, arborescence à l’export, `SHA256SUMS` et vérification d’un export.
 - État de santé du disque et maintien en éveil (Windows), thème sombre, raccourcis.
 - Moins de processeur et de mémoire ; voir docs/technical/PERFORMANCE.md.

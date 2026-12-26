@@ -140,7 +140,7 @@ impl<B: Backend> Session<B> {
                 self.formatting = None;
                 let opened = request.check(&mut self.backend)?;
                 self.next = self.next.checked_add(1).ok_or("BAD_REQUEST")?;
-                let data = json!({"plan_id":self.next,"identity":opened.identity,"phrase":request.phrase(),"filesystem":request.filesystem,"simulation":true,"secure_erasure":false});
+                let data = json!({"plan_id":self.next,"identity":opened.identity,"phrase":request.phrase(),"filesystem":request.filesystem,"simulation":!writes_format(&request, opened.writable),"secure_erasure":false});
                 self.formatting = Some(Formatting {
                     id: self.next,
                     request,
@@ -223,6 +223,23 @@ impl<B: Backend> Session<B> {
                     {
                         return Err("IDENTITY_CHANGED");
                     }
+                    if writes_format(&plan.request, current.writable) {
+                        // The formatter opens the device itself: ours must be closed.
+                        drop(current);
+                        #[cfg(all(
+                            feature = "device-format",
+                            feature = "device-write",
+                            target_os = "linux"
+                        ))]
+                        format::format_block_device(
+                            plan.request.target.trim_start_matches("disk:"),
+                            plan.request.filesystem,
+                            &plan.request.label,
+                        )?;
+                        return Ok(
+                            json!({"simulation":false,"event":"FORMATTED","secure_erasure":false}),
+                        );
+                    }
                     return Ok(
                         json!({"simulation":true,"event":"FORMAT_SIMULATED","bytes_written":0,"secure_erasure":false}),
                     );
@@ -255,6 +272,17 @@ impl<B: Backend> Session<B> {
             }
         }
     }
+}
+
+/// Real formatting needs both compile-time switches, Linux and a physical target.
+/// Everything else, including every released package, is a simulation.
+fn writes_format(request: &format::Format, writable: bool) -> bool {
+    cfg!(all(
+        feature = "device-format",
+        feature = "device-write",
+        target_os = "linux"
+    )) && writable
+        && request.target.starts_with("disk:")
 }
 
 #[derive(Serialize)]

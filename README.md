@@ -15,7 +15,7 @@ Get files back from a damaged or emptied medium without making things worse: sou
 | Feature | State |
 |---|---|
 | Quick scan of FAT32, exFAT, NTFS, EXT4 | implemented, tested on synthetic images |
-| Deep scan: PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 5 | implemented, structure checks only |
+| Deep scan: PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 4/5 | implemented, structure checks only |
 | Preview in a restricted process | implemented |
 | Verified export, `SHA256SUMS`, later verification | implemented |
 | Disk imaging with resume | implemented |
@@ -23,7 +23,8 @@ Get files back from a damaged or emptied medium without making things worse: sou
 | Physical drives through a read-only assistant | implemented; UAC/polkit flow not tested interactively |
 | Drive health from the system | Windows only, best effort |
 | Erasure and formatting | **simulation only** |
-| Free-space-only scan, RAID, macOS, mobile devices | not available |
+| Free-space-only deep scan (FAT32, exFAT, NTFS, EXT4) | implemented |
+| RAID, macOS, mobile devices | not available |
 
 ## 3. Architecture
 ```
@@ -67,7 +68,7 @@ Overwritten or trimmed data is lost. Fragmented files are not reassembled by the
 [Administrator guide](docs/technical/administration.en.md).
 
 ## 12. Roadmap
-Hardware validation and independent review before any destructive feature; signed packages; free-space-only scan. [Plan and progress](docs/project/PLAN_V0.2.md).
+Hardware validation and independent review before any destructive feature; signed packages. [Plan and progress](docs/project/PLAN_V0.2.md).
 
 ## 13. Contributing
 [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately: [SECURITY.md](SECURITY.md).

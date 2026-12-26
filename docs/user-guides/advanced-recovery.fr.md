@@ -16,7 +16,7 @@ Une image donne des résultats reproductibles et ménage un disque défaillant. 
 Les tables MBR et GPT sont lues. RAID, LVM, volumes chiffrés et systèmes macOS ne sont pas pris en charge.
 
 ## Recherche par signatures
-Les signatures sont contrôlées avec la structure du fichier (CRC, marqueurs, tailles de boîtes, sommes d’en-tête). La recherche suppose un fichier contigu : un fichier fragmenté sort partiel ou faux. Limite : 64 Mio par fichier. RAR 4 n’est pas reconnu. Tout le disque est parcouru, espace alloué compris : les fichiers existants apparaissent aussi.
+Les signatures sont contrôlées avec la structure du fichier (CRC, marqueurs, tailles de boîtes, sommes d’en-tête). La recherche suppose un fichier contigu : un fichier fragmenté sort partiel ou faux. Limite : 64 Mio par fichier. Par défaut tout le disque est parcouru : les fichiers existants apparaissent aussi ; choisissez **Espace libre seulement** pour ignorer l’espace alloué (FAT32, exFAT, NTFS, EXT4).
 
 ## Intégrité
 L’export relit chaque copie, compare le SHA-256 puis écrit `SHA256SUMS`. L’imagerie consigne couverture et empreinte dans `report.json`. L’empreinte d’une source abîmée ne prouve que ce qui a été lu ; comparez avec une référence si vous en avez une.

@@ -226,3 +226,43 @@ fn aligned_io_on_a_new_virtual_image_only() {
     device.read_at(0, &mut buf).unwrap();
     assert!(buf.iter().all(|b| *b == 0));
 }
+
+/// Run by fixtures/virtual_write.sh: the real locked, unbuffered path on a new loop device.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs a disposable loop device in MONTHE_TEST_LOOP"]
+fn erase_io_on_a_new_loop_device() {
+    let path = std::env::var("MONTHE_TEST_LOOP").unwrap();
+    let id = path.strip_prefix("/dev/").unwrap();
+    assert!(id.starts_with("loop") && std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true"));
+    let mut device = DeviceTarget {
+        disk: Disk {
+            id: id.into(),
+            model: "loop".into(),
+            bytes: 128 << 20,
+            serial: None,
+            bus: "virtual".into(),
+            sector: 512,
+            physical_sector: 512,
+            system: false,
+            read_only: false,
+            volumes: vec![],
+        },
+        original: Identity::default(),
+        file: None,
+    };
+    device.lock().unwrap();
+    let mut buf = vec![0xa5; 1 << 20];
+    for value in [0xa5, 0] {
+        buf.fill(value);
+        for at in 0..128 {
+            device.write_at(at << 20, &buf).unwrap();
+        }
+        device.flush().unwrap();
+        for at in 0..128 {
+            buf.fill(!value);
+            device.read_at(at << 20, &mut buf).unwrap();
+            assert!(buf.iter().all(|b| *b == value), "block {at}");
+        }
+    }
+}
