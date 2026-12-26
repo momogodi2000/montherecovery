@@ -41,12 +41,6 @@ impl Preview {
 pub(crate) fn run(sample: Vec<u8>, total: u64) -> Result<Preview> {
     let exe = std::env::current_exe().map_err(|_| ERROR)?;
     let folder = exe.parent().ok_or(ERROR)?;
-    #[cfg(target_os = "linux")]
-    let folder = if folder == std::path::Path::new("/usr/bin") {
-        std::path::Path::new("/usr/lib/monthe-recovery")
-    } else {
-        folder
-    };
     let path = folder.join(format!("monthe-preview{}", std::env::consts::EXE_SUFFIX));
     let mut command = Command::new(path);
     command.current_dir(folder).env_clear();

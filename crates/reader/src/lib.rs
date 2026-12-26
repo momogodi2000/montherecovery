@@ -167,3 +167,16 @@ impl<D: Devices> Session<D> {
     }
 }
 pub mod client;
+
+/// The elevated process: connect back to the desktop and serve it until it leaves.
+pub fn run() -> std::process::ExitCode {
+    let Ok(mut peer) = monthe_platform::channel::connect_reader() else {
+        return std::process::ExitCode::FAILURE;
+    };
+    match Session::new(Local).serve(&mut peer) {
+        Err(monthe_ipc::Error::Disconnected | monthe_ipc::Error::Timeout) | Ok(()) => {
+            std::process::ExitCode::SUCCESS
+        }
+        _ => std::process::ExitCode::FAILURE,
+    }
+}
