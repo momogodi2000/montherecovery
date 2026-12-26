@@ -35,7 +35,16 @@ fn scan_groups_duplicates_and_reports_in_three_formats() {
     let rows = db.page(id, 0, "", "", 10).unwrap();
     assert_eq!(rows.len(), 2);
     assert!(rows.iter().all(|r| r.copies == 2 && r.sha256.is_some()));
-    assert_eq!(db.preview(id, rows[0].id, &src).unwrap().kind, "image");
+    assert!(db
+        .preview_sample(
+            id,
+            rows[0].id,
+            &src,
+            recovery_core::settings::ResourceMode::Eco
+        )
+        .unwrap()
+        .0
+        .starts_with(b"\x89PNG"));
 
     db.record_export(id, "C:/secret/photo.png", 60, Ok(&"a".repeat(64)))
         .unwrap();

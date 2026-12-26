@@ -48,14 +48,6 @@ const HASH_LIMIT: u64 = 16 << 20;
 const PREVIEW_TEXT: u64 = 64 << 10;
 const PREVIEW_IMAGE: u64 = 4 << 20;
 
-/// A bounded sample of a candidate. `data` is base64 for images, plain text otherwise.
-#[derive(Serialize, Debug, PartialEq, Eq)]
-pub struct Preview {
-    pub kind: &'static str,
-    pub mime: &'static str,
-    pub data: String,
-    pub truncated: bool,
-}
 #[derive(Serialize, Debug, Clone)]
 pub struct ExportRecord {
     pub name: String,
@@ -78,80 +70,6 @@ pub struct Item {
     pub sha256: Option<String>,
     /// Number of candidates of this session with identical content, itself included.
     pub copies: u64,
-}
-
-fn base64(data: &[u8]) -> String {
-    const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for c in data.chunks(3) {
-        let n = c
-            .iter()
-            .enumerate()
-            .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
-        for i in 0..4 {
-            out.push(if i <= c.len() {
-                T[(n >> (18 - 6 * i) & 63) as usize] as char
-            } else {
-                '='
-            });
-        }
-    }
-    out
-}
-
-/// Only passive raster images and text are rendered; nothing is ever executed (RG-17).
-fn render(sample: &[u8], total: u64) -> Preview {
-    let mime = if sample.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some("image/png")
-    } else if sample.starts_with(b"\xff\xd8\xff") {
-        Some("image/jpeg")
-    } else if sample.starts_with(b"GIF8") {
-        Some("image/gif")
-    } else {
-        None
-    };
-    if let Some(mime) = mime {
-        if sample.len() as u64 == total {
-            return Preview {
-                kind: "image",
-                mime,
-                data: base64(sample),
-                truncated: false,
-            };
-        }
-    }
-    let sample = &sample[..sample.len().min(PREVIEW_TEXT as usize)];
-    let truncated = (sample.len() as u64) < total;
-    let text = match std::str::from_utf8(sample) {
-        Ok(t) => Some(t),
-        // A cut in the middle of a character is not a sign of binary content.
-        Err(e) if truncated && e.error_len().is_none() => {
-            std::str::from_utf8(&sample[..e.valid_up_to()]).ok()
-        }
-        Err(_) => None,
-    };
-    let printable = |t: &str| {
-        !t.chars()
-            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
-    };
-    match text.filter(|t| printable(t)) {
-        Some(t) => Preview {
-            kind: "text",
-            mime: "text/plain",
-            data: t.to_owned(),
-            truncated,
-        },
-        None => Preview {
-            kind: "hex",
-            mime: "text/plain",
-            data: sample
-                .chunks(16)
-                .take(32)
-                .map(|row| row.iter().map(|b| format!("{b:02x} ")).collect::<String>() + "\n")
-                .collect(),
-            truncated: total > 512,
-        },
-    }
 }
 
 pub fn fingerprint(src: &dyn BlockSource, key: &str) -> Result<String> {
@@ -344,16 +262,13 @@ impl Store {
  }).map_err(db)
     }
     /// Read a bounded sample from the still-identical source.
-    pub fn preview(&self, job: i64, id: i64, src: &dyn BlockSource) -> Result<Preview> {
-        self.preview_with_mode(job, id, src, ResourceMode::Fast)
-    }
-    pub fn preview_with_mode(
+    pub fn preview_sample(
         &self,
         job: i64,
         id: i64,
         src: &dyn BlockSource,
         mode: ResourceMode,
-    ) -> Result<Preview> {
+    ) -> Result<(Vec<u8>, u64)> {
         let entry = self.selected(job, id)?;
         let view = entry.view(src).map_err(scan_error)?;
         let total = view.len();
@@ -364,7 +279,7 @@ impl Store {
         };
         let mut sample = vec![0; limit as usize];
         view.read_at(0, &mut sample).map_err(scan_error)?;
-        Ok(render(&sample, total))
+        Ok((sample, total))
     }
     pub fn record_export(
         &self,
@@ -620,22 +535,5 @@ impl Store {
             progress(src.len(), src.len())
         }
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod render_tests {
-    use super::*;
-
-    #[test]
-    fn previews_are_bounded_and_passive() {
-        assert_eq!(base64(b"Ma"), "TWE=");
-        assert_eq!(base64(b"Man"), "TWFu");
-        assert_eq!(render(b"bonjour\n", 8).kind, "text");
-        assert_eq!(render(b"\x89PNG\r\n\x1a\n", 8).mime, "image/png");
-        assert_eq!(render(b"<svg onload=x>\x00", 15).kind, "hex");
-        let big = vec![b'a'; 100_000];
-        let preview = render(&big, 100_000);
-        assert!(preview.truncated && preview.data.len() == PREVIEW_TEXT as usize);
     }
 }

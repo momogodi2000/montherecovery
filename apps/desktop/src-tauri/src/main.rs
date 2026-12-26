@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod operations;
+mod preview;
 
 use evidence::{Result, Store};
 use recovery_core::{
@@ -382,12 +383,9 @@ impl Desktop {
                 let (src, key) = self.reader(&source.input)?;
                 let db = self.reads.lock().map_err(|_| "BUSY")?;
                 db.checked(job_id, &*src, &key)?;
-                Ok(json!(db.preview_with_mode(
-                    job_id,
-                    id,
-                    &*src,
-                    self.settings()?.resource_mode
-                )?))
+                let (sample, total) =
+                    db.preview_sample(job_id, id, &*src, self.settings()?.resource_mode)?;
+                Ok(json!(preview::run(sample, total)?))
             }
             Command::Report {
                 job_id,

@@ -94,3 +94,5 @@ pub mod channel;
 #[cfg(all(feature = "channel", windows))]
 #[path = "windows_channel.rs"]
 pub mod channel;
+#[cfg(feature = "sandbox")]
+pub mod sandbox;

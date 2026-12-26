@@ -108,6 +108,12 @@ pub fn guidance(code: &str) -> Guidance {
             "Arrêtez le support et consultez un spécialiste.",
             "Power off the drive and contact a specialist.",
         ),
+        "PREVIEW_UNAVAILABLE"=>g(
+            "L’aperçu isolé est indisponible.",
+            "Isolated preview is unavailable.",
+            "Fermez l’aperçu et vérifiez l’installation. N’ouvrez pas directement un fichier inconnu.",
+            "Close the preview and check the installation. Avoid opening unknown files directly.",
+        ),
         "READER_UNAVAILABLE" => g(
             "Assistant de lecture indisponible ou autorisation refusée.",
             "Read assistant unavailable or permission denied.",
