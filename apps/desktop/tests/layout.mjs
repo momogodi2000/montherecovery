@@ -11,8 +11,11 @@ try {
   const page = await browser.newPage();
   await page.addInitScript(() => {
     window.__TAURI_INTERNALS__ = {
-      invoke: async (_, { message }) => {
-        const { id, cmd } = message;
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      invoke: async (name, args) => {
+        if (name.startsWith("plugin:event")) return 1;
+        const { id, cmd } = args.message;
         if (cmd === "history") return { v: 1, id, ok: true, data: [] };
         if (cmd === "pick_image")
           return {
@@ -25,6 +28,50 @@ try {
               format: "Ext4",
               size: 33554432,
               sector: 512,
+              diagnosis: {
+                state: "readable",
+                table: "none",
+                advice_fr: "Ne formatez pas ce support.",
+                advice_en: "Do not format this drive.",
+                volumes: [
+                  {
+                    start: 0,
+                    bytes: 33554432,
+                    format: "Ext4",
+                    state: "readable",
+                    files: 3,
+                    truncated: false,
+                    detail: null,
+                  },
+                ],
+              },
+            },
+          };
+        if (cmd === "get_settings")
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: {
+              version: 1,
+              langue: "fr",
+              memoire_max_mio: 512,
+              masquer_chemins: true,
+              conserver_journaux_jours: 30,
+              simulation_effacement: true,
+            },
+          };
+        if (cmd === "request_erase_plan")
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: {
+              method: "Zéros",
+              limits: ["Limite"],
+              phrase: "EFFACER linux.img",
+              identity: { model: "linux.img", serial: null, size: 33554432 },
+              refusals: [],
             },
           };
         throw Error("Unexpected test IPC " + cmd);
@@ -53,6 +100,28 @@ try {
   await page.getByRole("heading", { name: "Gérer un support" }).waitFor();
   await button("Ouvrir une image RAW").click();
   await page.getByText(/volume Linux EXT4/).waitFor();
+  for (const width of [580, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+  await page.setViewportSize({ width: 1180, height: 800 });
+  // Every control has an accessible name (UX-02).
+  assert.deepEqual(
+    await page.evaluate(() =>
+      [...document.querySelectorAll("button,input,select")]
+        .filter(
+          (e) =>
+            !e.textContent.trim() &&
+            !e.getAttribute("aria-label") &&
+            !e.labels?.length,
+        )
+        .map((e) => e.outerHTML),
+    ),
+    [],
+  );
   await button("English").click();
   await page.getByText(/Linux EXT4 volume/).waitFor();
   await button("Erase").click();
@@ -63,7 +132,7 @@ try {
   await confirm.click();
   await page.getByText(/no bytes erased/).waitFor();
   console.log(
-    "5 widths, keyboard activation, EXT4 advice, language switch, simulation gate passed",
+    "5 widths, keyboard activation, names, EXT4 advice, language switch, simulation gate passed",
   );
 } finally {
   await browser.close();

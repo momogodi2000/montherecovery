@@ -75,7 +75,6 @@ version = "0.1.0"
 dependencies = [
  "evidence",
  "fs2",
- "privileged-helper",
  "recovery-core",
  "sanitize",
  "serde_json",

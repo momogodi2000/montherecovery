@@ -5,6 +5,63 @@ export type Source = {
   size: number;
   sector: number;
   format: string;
+  diagnosis?: Diagnosis;
+};
+export type Diagnosis = {
+  state: string;
+  table: string;
+  volumes: {
+    start: number;
+    bytes: number;
+    format: string;
+    state: string;
+    files: number;
+    truncated: boolean;
+    detail: string | null;
+  }[];
+  advice_fr: string;
+  advice_en: string;
+};
+export type Preview = {
+  kind: "text" | "image" | "hex";
+  mime: string;
+  data: string;
+  truncated: boolean;
+};
+export type Settings = {
+  version: number;
+  langue: string;
+  memoire_max_mio: number;
+  masquer_chemins: boolean;
+  conserver_journaux_jours: number;
+  simulation_effacement: boolean;
+};
+export type ErasePlan = {
+  method: string;
+  limits: string[];
+  phrase: string;
+  identity: { model: string; serial: string | null; size: number };
+  refusals: string[];
+};
+export type MigrationPlan = {
+  files: number;
+  total_bytes: number;
+  free_bytes: number;
+  problems: { kind: string; path: string }[];
+  problem_count: number;
+  can_start: boolean;
+  resumable: string | null;
+};
+export type MigrationState = {
+  stage: string;
+  files: number;
+  phrase: string;
+  transformations: string[];
+};
+export type Progress = {
+  job_id?: number;
+  bytes_done: number;
+  bytes_total: number;
 };
 export type Job = {
   id: number;
@@ -26,6 +83,8 @@ export type FileRow = {
   reason: string;
   offset: number | null;
   ext: string;
+  sha256: string | null;
+  copies: number;
 };
 export type Disk = {
   id: string;
@@ -36,6 +95,14 @@ export type Disk = {
   volumes: { id: string; bytes: number; mounts: string[] }[];
 };
 export type Receipt = { name: string; sha256?: string; error?: string };
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly help?: Record<string, string>,
+  ) {
+    super(code);
+  }
+}
 let seq = 0;
 export async function rpc<T>(cmd: string, params?: object): Promise<T> {
   const id = ++seq;
@@ -44,9 +111,10 @@ export async function rpc<T>(cmd: string, params?: object): Promise<T> {
     id: number;
     ok: boolean;
     data: T;
-    error?: { code: string };
+    error?: Record<string, string>;
   }>("request", { message: { v: 1, id, cmd, params } });
   if (result.v !== 1 || result.id !== id) throw Error("VERSION");
-  if (!result.ok) throw Error(result.error?.code ?? "UNKNOWN");
+  if (!result.ok)
+    throw new ApiError(result.error?.code ?? "UNKNOWN", result.error);
   return result.data;
 }

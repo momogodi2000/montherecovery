@@ -100,3 +100,33 @@ fn fixup_mismatch_cannot_reach_attributes() {
         Err(block_io::BlockError::Invalid("MFT fixup mismatch"))
     ))
 }
+
+#[test]
+fn mutated_runs_and_records_never_panic() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for _ in 0..20_000 {
+        let tags: Vec<u8> = (0..1 + next() % 24).map(|_| next() as u8).collect();
+        let mut attribute = stream(&tags);
+        let at = next() as usize % attribute.len();
+        attribute[at] = next() as u8;
+        let _ = layout().runs(&attribute);
+
+        let mut record = vec![0; 1024];
+        record[..4].copy_from_slice(b"FILE");
+        record[4] = 48;
+        record[6] = 3;
+        record[20] = 56;
+        record[24] = 88;
+        for _ in 0..1 + next() % 6 {
+            let at = 4 + next() as usize % 120;
+            record[at] = next() as u8;
+        }
+        let _ = Record::parse(record);
+    }
+}

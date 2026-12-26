@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { listen } from "@tauri-apps/api/event";
+import { DiagnosisPanel } from "./Diagnosis";
+import { Erase } from "./Erase";
+import { Migration } from "./Migration";
+import { formatBytes } from "./i18n";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,6 +30,10 @@ import {
 } from "lucide-react";
 import {
   rpc,
+  ApiError,
+  type Preview,
+  type Progress,
+  type Settings,
   type Source,
   type Job,
   type FileRow,
@@ -49,10 +58,13 @@ function App() {
   const [status, filter] = useState("");
   const [cursors, turn] = useState([0]);
   const [busy, wait] = useState(false);
-  const [error, fail] = useState("");
+  const [error, fail] = useState<ApiError>();
   const [receipts, report] = useState<Receipt[]>([]);
   const [notice, notify] = useState("");
-  const [phrase, type] = useState("");
+  const [preview, show] = useState<{ name: string; value: Preview }>();
+  const [advance, move] = useState<Progress>();
+  const [operator, sign] = useState("");
+  const [settings, configure] = useState<Settings>();
   const heading = useRef<HTMLHeadingElement>(null);
   const job = jobs.find((j) => j.id === current);
   const running = job?.state === "running" || job?.state === "created";
@@ -126,25 +138,14 @@ function App() {
       "Unsupported format. Try a deep scan.",
     ),
   };
-  const bytes = (n: number) => {
-    const units = en
-      ? ["B", "KiB", "MiB", "GiB", "TiB"]
-      : ["o", "Kio", "Mio", "Gio", "Tio"];
-    const i = Math.max(0, Math.min(4, Math.floor(Math.log2(n || 1) / 10)));
-    return (
-      (n / 1024 ** i).toLocaleString(en ? "en" : "fr", {
-        maximumFractionDigits: 1,
-      }) +
-      " " +
-      units[i]
-    );
-  };
+  const bytes = (n: number) => formatBytes(n, en);
   const refresh = () => rpc<Job[]>("history").then(setJobs);
   const handle = (e: unknown) =>
-    fail(e instanceof Error ? e.message : String(e));
+    fail(e instanceof ApiError ? e : new ApiError(String(e)));
   async function task(fn: () => Promise<void>) {
     wait(true);
-    fail("");
+    move(undefined);
+    fail(undefined);
     notify("");
     try {
       await fn();
@@ -164,6 +165,25 @@ function App() {
       refresh().catch(handle);
     }, 1500);
     return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    listen<Progress>("progress", (e) => move(e.payload))
+      .then((off) => (gone ? off() : (stop = off)))
+      .catch(() => {});
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
+  useEffect(() => {
+    rpc<Settings>("get_settings")
+      .then((value) => {
+        configure(value);
+        if (!localStorage.getItem("lang")) language(value.langue === "en");
+      })
+      .catch(handle);
   }, []);
   useEffect(() => {
     heading.current?.focus();
@@ -196,6 +216,7 @@ function App() {
     filter("");
     turn([0]);
     list([]);
+    show(undefined);
   }
   function go(p: Page) {
     navigate(p);
@@ -204,9 +225,8 @@ function App() {
     setResume(undefined);
     setDisks([]);
     reset();
-    fail("");
+    fail(undefined);
     notify("");
-    type("");
   }
   function open(j: Job) {
     go("recover");
@@ -220,7 +240,6 @@ function App() {
     if (s) {
       setSource(s);
       setDisks([]);
-      type("");
     }
   }
   async function start(mode: string, prior?: number) {
@@ -379,7 +398,6 @@ function App() {
       )}
     </section>
   );
-  const confirmText = "EFFACER " + source?.name;
   return (
     <div className="layout">
       <header>
@@ -423,6 +441,19 @@ function App() {
         </small>
       </nav>
       <main aria-busy={busy}>
+        {busy && (
+          <div className="note" role="status">
+            <span>
+              {t("Opération en cours…", "Working…")}{" "}
+              {advance &&
+                `${Math.floor((advance.bytes_done * 100) / (advance.bytes_total || 1))} %`}
+            </span>
+            <button onClick={() => rpc("cancel").catch(handle)}>
+              <Square />
+              {t("Annuler l’opération", "Cancel operation")}
+            </button>
+          </div>
+        )}
         <fieldset disabled={busy}>
           {workspace && (
             <button
@@ -446,20 +477,16 @@ function App() {
               ? t("Que voulez-vous faire ?", "What would you like to do?")
               : names[page]}
           </h1>
-          {busy && (
-            <div className="note" role="status">
-              {t("Opération en cours…", "Working…")}
-            </div>
-          )}
           {error && (
             <div className="alert" role="alert">
               <CircleAlert />
-              {labels[error] ??
-                t(
-                  "Opération impossible. Vérifiez la source et les droits.",
-                  "Operation failed. Check the source and permissions.",
-                )}{" "}
-              <code>{error}</code>
+              <span>
+                {error.help?.[en ? "message_en" : "message_fr"] ??
+                  labels[error.code] ??
+                  t("Opération impossible.", "Operation failed.")}{" "}
+                {error.help?.[en ? "action_en" : "action_fr"]}{" "}
+                <code>{error.code}</code>
+              </span>
             </div>
           )}
           {notice && (
@@ -500,7 +527,90 @@ function App() {
               {sessions(false)}
             </>
           )}
-          {page === "history" && sessions(true)}
+          {page === "history" && (
+            <>
+              {sessions(true)}
+              <div className="row buttons">
+                <button onClick={() => task(() => rpc("export_history"))}>
+                  {t("Exporter l’historique", "Export history")}
+                </button>
+                <button
+                  disabled={!jobs.length}
+                  onClick={() =>
+                    task(async () => {
+                      if (
+                        window.confirm(
+                          t(
+                            "Supprimer tout l’historique local ?",
+                            "Delete all local history?",
+                          ),
+                        )
+                      ) {
+                        await rpc("delete_all");
+                        await refresh();
+                      }
+                    })
+                  }
+                >
+                  <Trash2 />
+                  {t("Tout supprimer", "Delete all")}
+                </button>
+              </div>
+              {settings && (
+                <section className="sheet">
+                  <h2>{t("Réglages", "Settings")}</h2>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={settings.masquer_chemins}
+                      onChange={(e) =>
+                        configure({
+                          ...settings,
+                          masquer_chemins: e.target.checked,
+                        })
+                      }
+                    />
+                    {t(
+                      "Masquer les chemins dans les journaux et rapports",
+                      "Mask paths in logs and reports",
+                    )}
+                  </label>
+                  <label>
+                    {t("Conserver les journaux (jours)", "Keep logs (days)")}{" "}
+                    <input
+                      type="number"
+                      min={0}
+                      max={3650}
+                      value={settings.conserver_journaux_jours}
+                      onChange={(e) =>
+                        configure({
+                          ...settings,
+                          conserver_journaux_jours: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                  <button
+                    onClick={() =>
+                      task(async () => {
+                        await rpc("save_settings", {
+                          settings: { ...settings, langue: en ? "en" : "fr" },
+                        });
+                        notify(
+                          t(
+                            "Réglages enregistrés. Ils s’appliquent aux journaux au prochain démarrage.",
+                            "Settings saved. Log settings apply at next start.",
+                          ),
+                        );
+                      })
+                    }
+                  >
+                    {t("Enregistrer", "Save")}
+                  </button>
+                </section>
+              )}
+            </>
+          )}
           {workspace && !current && (
             <>
               <p>
@@ -532,19 +642,8 @@ function App() {
                       {t("Changer", "Change")}
                     </button>
                   </div>
-                  {page !== "erase" && (
-                    <div className="note">
-                      <ShieldCheck />
-                      {source.format === "Ext4"
-                        ? t(
-                            "Ne formatez pas ce support. Un volume Linux EXT4 a été détecté.",
-                            "Do not format this drive. A Linux EXT4 volume was detected.",
-                          )
-                        : t(
-                            "Ne formatez pas le support si vous souhaitez conserver les données.",
-                            "Do not format the drive if you want to keep the data.",
-                          )}
-                    </div>
+                  {page !== "erase" && source.diagnosis && (
+                    <DiagnosisPanel value={source.diagnosis} t={t} en={en} />
                   )}
                   <p>
                     {source.format} · {bytes(source.size)} ·{" "}
@@ -552,37 +651,7 @@ function App() {
                     {bytes(source.sector)}
                   </p>
                   {page === "erase" ? (
-                    <>
-                      <div className="alert">
-                        <CircleAlert />
-                        {t(
-                          "Une opération réelle serait définitive. Les zones cachées des mémoires flash restent invérifiables.",
-                          "A real operation would be irreversible. Hidden flash areas cannot be verified.",
-                        )}
-                      </div>
-                      <label>
-                        {t("Phrase de simulation", "Simulation phrase")}{" "}
-                        <b>{confirmText}</b>
-                        <input
-                          value={phrase}
-                          onChange={(e) => type(e.target.value)}
-                        />
-                      </label>
-                      <button
-                        disabled={phrase !== confirmText}
-                        onClick={() => {
-                          notify(
-                            t(
-                              "Phrase reconnue. Simulation terminée, aucun octet effacé.",
-                              "Phrase matched. Simulation ended, no bytes erased.",
-                            ),
-                          );
-                          type("");
-                        }}
-                      >
-                        {t("Simuler la confirmation", "Simulate confirmation")}
-                      </button>
-                    </>
+                    <Erase source={source} t={t} en={en} />
                   ) : (
                     <div className="row buttons">
                       {resume ? (
@@ -631,6 +700,19 @@ function App() {
                           {t("Reprendre une image", "Resume imaging")}
                         </button>
                       </div>
+                      <p className="note">
+                        {t(
+                          "Démarche probatoire : utilisez un bloqueur d’écriture matériel. Un rapport local n’est pas un certificat et ne garantit pas sa recevabilité.",
+                          "Evidential work: use a hardware write blocker. A local report is not a certificate and does not guarantee admissibility.",
+                        )}
+                      </p>
+                      <Migration
+                        key={source.id}
+                        source={source}
+                        t={t}
+                        en={en}
+                        task={task}
+                      />
                     </>
                   )}
                 </section>
@@ -773,8 +855,33 @@ function App() {
                           </label>
                           <small>
                             {r.deleted ? t("Supprimé · ", "Deleted · ") : ""}
-                            {r.modified || "—"} · {r.offset ?? "—"}
+                            {r.modified || "—"} · {r.offset ?? "—"} ·{" "}
+                            {r.deleted || job.mode === "deep"
+                              ? job.mode === "deep"
+                                ? t("signature", "signature")
+                                : t("métadonnées", "metadata")
+                              : t("métadonnées", "metadata")}
+                            {r.copies > 1 &&
+                              ` · ${r.copies} ${t("contenus identiques", "identical copies")}`}
                           </small>
+                          <button
+                            className="plain"
+                            disabled={!source}
+                            onClick={() =>
+                              task(async () =>
+                                show({
+                                  name: r.name,
+                                  value: await rpc<Preview>("preview", {
+                                    source_id: source?.id,
+                                    job_id: job.id,
+                                    id: r.id,
+                                  }),
+                                }),
+                              )
+                            }
+                          >
+                            {t("Aperçu", "Preview")}
+                          </button>
                         </td>
                         <td>{bytes(r.size)}</td>
                         <td>{states[r.status]}</td>
@@ -803,6 +910,30 @@ function App() {
                   </p>
                 )}
               </div>
+              {preview && (
+                <section
+                  className="preview"
+                  aria-label={t("Aperçu", "Preview")}
+                >
+                  <div className="row">
+                    <h3>{preview.name}</h3>
+                    <button onClick={() => show(undefined)}>
+                      {t("Fermer", "Close")}
+                    </button>
+                  </div>
+                  {preview.value.kind === "image" ? (
+                    <img
+                      alt={preview.name}
+                      src={`data:${preview.value.mime};base64,${preview.value.data}`}
+                    />
+                  ) : (
+                    <pre tabIndex={0}>{preview.value.data}</pre>
+                  )}
+                  {preview.value.truncated && (
+                    <small>{t("Aperçu tronqué.", "Preview truncated.")}</small>
+                  )}
+                </section>
+              )}
               <div className="row buttons">
                 <button
                   disabled={cursors.length < 2}
@@ -834,15 +965,25 @@ function App() {
                     disabled={!source || !chosen.length || chosen.length > 500}
                     onClick={() =>
                       task(async () => {
-                        const data = await rpc<Receipt[] | null>(
-                          "export_selection",
-                          {
-                            source_id: source?.id,
-                            job_id: job.id,
-                            ids: chosen,
-                          },
-                        );
-                        if (data) report(data);
+                        const data = await rpc<{
+                          receipts: Receipt[];
+                          requested: number;
+                        } | null>("export_selection", {
+                          source_id: source?.id,
+                          job_id: job.id,
+                          ids: chosen,
+                        });
+                        if (data) {
+                          report(data.receipts);
+                          const ok = data.receipts.filter((r) => !r.error);
+                          notify(
+                            `${ok.length} / ${data.requested} ` +
+                              t(
+                                "fichier(s) exporté(s) avec copie vérifiée.",
+                                "file(s) exported with a verified copy.",
+                              ),
+                          );
+                        }
                       })
                     }
                   >
@@ -850,6 +991,37 @@ function App() {
                     {t("Choisir la destination", "Choose destination")}
                   </button>
                 </>
+              )}
+              {!running && (
+                <div className="row buttons">
+                  <label>
+                    {t("Opérateur du rapport", "Report operator")}{" "}
+                    <input
+                      value={operator}
+                      maxLength={120}
+                      onChange={(e) => sign(e.target.value)}
+                    />
+                  </label>
+                  {["json", "csv", "pdf"].map((format) => (
+                    <button
+                      key={format}
+                      disabled={!operator.trim()}
+                      onClick={() =>
+                        task(async () => {
+                          const saved = await rpc("report", {
+                            job_id: job.id,
+                            format,
+                            operator,
+                          });
+                          if (saved)
+                            notify(t("Rapport enregistré.", "Report saved."));
+                        })
+                      }
+                    >
+                      {t("Rapport", "Report")} {format.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
               )}
               {receipts.map((r, i) => (
                 <div key={i} className={r.error ? "alert" : "note"}>

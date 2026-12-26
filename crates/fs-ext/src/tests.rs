@@ -75,3 +75,24 @@ fn extent_child_checksum_checked_before_use() {
     src.0[2169] ^= 1;
     assert!(filesystem(&src).ranges(&b, 1029, Some(23)).is_err())
 }
+
+#[test]
+fn mutated_inodes_never_panic() {
+    let src = MemSource(vec![0; 8192], 512);
+    let fs = filesystem(&src);
+    let mut seed = 0x853c_49e6_748f_ea9bu64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for _ in 0..20_000 {
+        let mut b = inode();
+        for _ in 0..1 + next() % 6 {
+            let at = 32 + next() as usize % 100;
+            b[at] = next() as u8;
+        }
+        let _ = fs.ranges(&b, next() % 8192, None);
+    }
+}

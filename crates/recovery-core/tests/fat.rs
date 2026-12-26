@@ -163,3 +163,49 @@ fn exfat_damaged_set_or_both_boot_regions() {
         assert!(quick::list(&s, &mut |_| Ok(())).is_err())
     }
 }
+
+/// T06: damaged metadata must yield an error or a partial result, never a panic.
+#[test]
+fn mutated_fat_and_exfat_never_panic() {
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    // (image, start and length of the metadata worth damaging)
+    for (mut s, regions) in [
+        (fat(), vec![(0, 90), (32 * 512, 64), (1072 * 512, 96)]),
+        (exfat(), vec![(0, 120), (24 * 512, 64), (25 * 512, 320)]),
+    ] {
+        let original = s.0.clone();
+        for _ in 0..1500 {
+            let mut touched = vec![];
+            for _ in 0..1 + next() % 4 {
+                let (start, len) = regions[next() as usize % regions.len()];
+                let at = start + next() as usize % len;
+                s.0[at] = match next() % 3 {
+                    0 => 0,
+                    1 => 0xff,
+                    _ => next() as u8,
+                };
+                touched.push(at);
+            }
+            let mut files = vec![];
+            let _ = quick::list(&s, &mut |e| {
+                files.push(e);
+                Ok(())
+            });
+            for file in files.iter().take(8) {
+                if let Ok(view) = file.view(&s) {
+                    let mut out = [0; 16];
+                    let _ = view.read_at(0, &mut out);
+                }
+            }
+            for at in touched {
+                s.0[at] = original[at];
+            }
+        }
+    }
+}
