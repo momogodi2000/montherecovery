@@ -113,3 +113,33 @@ fn malformed_messages_are_refused() {
         assert_eq!(s.handle(&line, &mut |_, _| true)["error"]["code"], code);
     }
 }
+
+#[test]
+fn format_confirmation_is_single_use_and_never_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = image(dir.path());
+    let mut session = Session::new(Images {
+        allow_writes: false,
+    });
+    let plan = send(
+        &mut session,
+        "format",
+        json!({"target":path,"filesystem":"fat32","label":"LAB"}),
+    );
+    assert_eq!(plan["data"]["phrase"], "FORMATER LAB", "{plan}");
+    let reply = send(
+        &mut session,
+        "confirm_format",
+        json!({"plan_id":plan["data"]["plan_id"],"phrase":"FORMATER LAB"}),
+    );
+    let args = json!({"token":reply["data"]["token"]});
+    assert_eq!(
+        send(&mut session, "execute", args.clone())["data"]["bytes_written"],
+        0
+    );
+    assert_eq!(
+        send(&mut session, "execute", args)["error"]["code"],
+        "UNKNOWN_PLAN"
+    );
+    assert!(untouched(&path));
+}

@@ -58,3 +58,30 @@ for isolated JPEG headers. Peak working set rounded to 7 MiB in each case.
 * Quick scans use a per-scan four-page cache, each page up to 1 MiB. If a speculative read fails the exact requested range is retried. Deep scans retain sequential access and merge signature matches with one cursor per pattern. Only candidates with matching sizes up to 16 MiB enter the cancellable digest pass. Export verification remains independent.
 * Eco is the desktop default. One dedicated scan thread requests lower priority and sleeps for 1.5 ms per deep scan window. Failure to lower priority is journaled. Normal and Fast keep ordinary priority and no artificial delay. Image preview thresholds are 512 KiB, 2 MiB and 4 MiB respectively. Fast allows larger previews, with no guarantee of higher throughput. The CLI benchmark runs without desktop throttling.
 * Session changes and returning to the visible window refresh history. While hidden, the UI skips progress rendering. Background workers continue. Export, migration and imaging events use a 250 ms minimum interval. Scans retain a final completion notification.
+
+## WP2 measurements · 26 December 2026
+
+The optimized desktop build began on WP2 and completed while reader development
+was underway. Both samples used the same executable, before connecting the reader.
+The first launch overlapped the end of desktop test compilation. The repeat
+was run with no active builds. Do not treat these as controlled cold-boot results.
+
+| Metric | Baseline | Optimized | Repeat | Assessment |
+|---|---:|---:|---:|---|
+| Launch and settings IPC, s | 2.030 | 2.374 | 1.166 | variable, cold start unproven |
+| Idle CPU, % of one core | 1.270 | 0.492 | 0.800 | exceeds 0.5 on repeat |
+| Combined sampled working set, MiB | 409.80 | 400.23 | 402.53 | lower in both runs |
+| Desktop peak, MiB | 35.33 | 33.59 | 32.93 | lower in both runs |
+| Cached scan, MiB/s | 289.69 | 1341.08 | 1088.67 | above 363 |
+| Scanner peak, MiB | 6.70 | 8.77 | 8.77 | below 256 |
+| One synthetic pause, ms | 57.31 | 2.16 | — | below 3000 |
+| One synthetic cancellation, ms | 22.72 | 8.32 | — | below 3000 |
+| NSIS bytes | 3,719,217 | 3,656,368 | — | Inno package still pending |
+
+The companion benchmark measured 1,448 MiB/s for 1 GiB with 1,024 candidates,
+5.31 s for 262,144 candidates, 0.54 s for isolated PDF headers and 0.10 s
+for isolated JPEG headers. The scan peak increased by about 2 MiB. Source
+hashes and rejection counts were unchanged. The desktop timer was removed.
+WebView2 processes, startup probe overhead, cache state and host scheduling
+remain potential contributors to variance. Profile each process separately
+before drawing conclusions. No target was relaxed.

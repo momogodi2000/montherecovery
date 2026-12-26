@@ -1,7 +1,8 @@
-//! JSON lines on standard input, one response per line. Simulation unless explicitly enabled.
+//! Framed IPC on a private stdin/stdout pair. Physical writes excluded by default.
 //! `monthe-eraser [--allow-image-writes]`
+use monthe_ipc::{Envelope, Sequence, MAX_REPLY};
 use privileged_helper::{image::Images, Backend, Opened, Session, MAX_MESSAGE};
-use std::io::{BufRead, Read, Write};
+use serde_json::{json, Value};
 
 struct Targets {
     images: Images,
@@ -31,32 +32,43 @@ fn main() -> std::process::ExitCode {
     });
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
+    let mut sequence = Sequence::default();
     loop {
-        let mut line = String::new();
-        // Bounded read: an endless line cannot exhaust memory.
-        let read = (&mut input)
-            .take(MAX_MESSAGE as u64 + 1)
-            .read_line(&mut line);
-        if !matches!(read, Ok(n) if n > 0) {
-            break;
+        let message: Envelope<String> = match monthe_ipc::receive(&mut input, MAX_MESSAGE) {
+            Ok(message) => message,
+            Err(monthe_ipc::Error::Disconnected) => break,
+            Err(_) => return std::process::ExitCode::FAILURE,
+        };
+        let seq = message.seq;
+        if let Err(code) = sequence.accept(message.v, seq) {
+            let _ = monthe_ipc::send(
+                &mut output,
+                &json!({"v":1,"seq":seq,"ok":false,"error":{"code":code}}),
+                MAX_REPLY,
+            );
+            return std::process::ExitCode::FAILURE;
         }
-        let mut last = 0;
-        let response = session.handle(line.trim_end(), &mut |done, total| {
-            let percent = done * 100 / total.max(1);
-            if percent > last {
-                last = percent;
-                eprintln!(
-                    r#"{{"v":1,"event":"progress","bytes_done":{done},"bytes_total":{total}}}"#
-                );
+        let legacy = json!({"v":1,"id":seq,"cmd":message.cmd,"params":message.params});
+        let mut last = None;
+        let mut response = session.handle(&legacy.to_string(), &mut |done, total| {
+            if last.is_some_and(|previous: std::time::Instant| previous.elapsed().as_millis() < 250)
+            {
+                return true;
             }
-            true
+            last = Some(std::time::Instant::now());
+            monthe_ipc::send(
+                &mut output,
+                &json!({"v":1,"seq":seq,"event":"progress","bytes_done":done,"bytes_total":total}),
+                MAX_REPLY,
+            )
+            .is_ok()
         });
-        if writeln!(output, "{response}")
-            .and_then(|()| output.flush())
-            .is_err()
-            || line.len() > MAX_MESSAGE
-        {
-            break;
+        if let Value::Object(fields) = &mut response {
+            fields.remove("id");
+            fields.insert("seq".into(), seq.into());
+        }
+        if monthe_ipc::send(&mut output, &response, MAX_REPLY).is_err() {
+            return std::process::ExitCode::FAILURE;
         }
     }
     std::process::ExitCode::SUCCESS

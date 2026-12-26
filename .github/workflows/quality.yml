@@ -28,6 +28,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./fixtures/virtual_read.ps1
+      - name: Install laboratory image formatters
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y exfatprogs dosfstools e2fsprogs
+      - run: cargo test --locked -p privileged-helper --features device-write,device-format
       - run: cargo build --release --locked
       - run: cargo clippy --workspace --all-targets --locked --features privileged-helper/device-write -- -D warnings
       - run: python -m pip install FATtools==1.1.23 hexdump==3.3 pypdf==6.21.4

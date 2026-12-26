@@ -2,6 +2,7 @@
 //! a single-use, short-lived token; identity read again after the lock.
 #[cfg(feature = "device-write")]
 pub mod device;
+pub mod format;
 pub mod image;
 
 use sanitize::{
@@ -29,6 +30,11 @@ struct Request {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "cmd", content = "params", rename_all = "snake_case")]
 enum Command {
+    Format(format::Format),
+    ConfirmFormat {
+        plan_id: u64,
+        phrase: String,
+    },
     RequestErasePlan {
         target: String,
     },
@@ -57,6 +63,12 @@ pub trait Backend {
     fn open(&mut self, name: &str) -> Result<Opened, &'static str>;
 }
 
+struct Formatting {
+    id: u64,
+    request: format::Format,
+    expected: Identity,
+    token: Option<(String, Instant)>,
+}
 struct Pending {
     id: u64,
     plan: ErasePlan,
@@ -67,6 +79,7 @@ struct Pending {
 pub struct Session<B> {
     backend: B,
     pending: Option<Pending>,
+    formatting: Option<Formatting>,
     next: u64,
     clock: Box<dyn Fn() -> Instant>,
 }
@@ -91,6 +104,7 @@ impl<B: Backend> Session<B> {
         Self {
             backend,
             pending: None,
+            formatting: None,
             next: 0,
             clock,
         }
@@ -120,7 +134,36 @@ impl<B: Backend> Session<B> {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> Result<Value, &'static str> {
         match command {
+            Command::Format(request) => {
+                self.pending = None;
+                self.formatting = None;
+                let opened = request.check(&mut self.backend)?;
+                self.next = self.next.checked_add(1).ok_or("BAD_REQUEST")?;
+                let data = json!({"plan_id":self.next,"identity":opened.identity,"phrase":request.phrase(),"filesystem":request.filesystem,"simulation":true,"secure_erasure":false});
+                self.formatting = Some(Formatting {
+                    id: self.next,
+                    request,
+                    expected: opened.identity,
+                    token: None,
+                });
+                Ok(data)
+            }
+            Command::ConfirmFormat { plan_id, phrase } => {
+                let mut plan = self
+                    .formatting
+                    .take()
+                    .filter(|p| p.id == plan_id && p.token.is_none())
+                    .ok_or("UNKNOWN_PLAN")?;
+                if plan.request.phrase() != phrase {
+                    return Err("PHRASE_MISMATCH");
+                }
+                let value = token(plan_id);
+                plan.token = Some((value.clone(), (self.clock)() + TOKEN_LIFETIME));
+                self.formatting = Some(plan);
+                Ok(json!({"token":value,"expires_in":TOKEN_LIFETIME.as_secs()}))
+            }
             Command::RequestErasePlan { target } => {
+                self.formatting = None;
                 self.pending = None;
                 let mut opened = self.backend.open(&target)?;
                 let refused = refusals(&opened.identity, &opened.hazards);
@@ -165,6 +208,24 @@ impl<B: Backend> Session<B> {
                 token,
                 sample_every,
             } => {
+                if let Some(plan) = self.formatting.take() {
+                    let (expected, deadline) = plan.token.ok_or("NOT_CONFIRMED")?;
+                    if token != expected || sample_every.is_some() {
+                        return Err("BAD_TOKEN");
+                    }
+                    if (self.clock)() >= deadline {
+                        return Err("TOKEN_EXPIRED");
+                    }
+                    let mut current = plan.request.check(&mut self.backend)?;
+                    if current.identity != plan.expected
+                        || current.target.identity().map_err(|_| "DEVICE_GONE")? != plan.expected
+                    {
+                        return Err("IDENTITY_CHANGED");
+                    }
+                    return Ok(
+                        json!({"simulation":true,"event":"FORMAT_SIMULATED","bytes_written":0,"secure_erasure":false}),
+                    );
+                }
                 // Taking the plan first makes any replay fail, whatever happens next.
                 let mut pending = self.pending.take().ok_or("UNKNOWN_PLAN")?;
                 let (expected, deadline) = pending.token.take().ok_or("NOT_CONFIRMED")?;

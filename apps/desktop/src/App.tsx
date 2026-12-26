@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
 import { DiagnosisPanel } from "./Diagnosis";
+import { Format } from "./Format";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
 import { formatBytes } from "./i18n";
@@ -718,7 +719,10 @@ function App() {
                     {bytes(source.sector)}
                   </p>
                   {page === "erase" ? (
-                    <Erase source={source} t={t} en={en} />
+                    <>
+                      <Format key={source.id} source={source} t={t} en={en} />
+                      <Erase source={source} t={t} en={en} />
+                    </>
                   ) : (
                     <div className="row buttons">
                       {resume ? (

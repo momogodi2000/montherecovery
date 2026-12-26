@@ -486,6 +486,7 @@ version = "0.1.0"
 dependencies = [
  "block-io",
  "libc",
+ "monthe-ipc",
  "sanitize",
  "serde",
  "serde_json",

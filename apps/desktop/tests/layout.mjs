@@ -144,6 +144,14 @@ try {
   await page.getByRole("textbox").fill("EFFACER linux.img");
   await confirm.click();
   await page.getByText(/no bytes erased/).waitFor();
+  await page.getByText("Logical formatting · disabled").click();
+  const panel = page
+    .locator("details")
+    .filter({ hasText: "Logical formatting" });
+  await panel.getByLabel(/Volume label/).fill("SAMPLE");
+  await panel.getByLabel(/Simulation phrase/).fill("FORMATER SAMPLE");
+  await panel.getByText(/No bytes written/).waitFor();
+  assert.equal(await button("Format · disabled").isDisabled(), true);
   console.log(
     "5 widths, keyboard activation, names, EXT4 advice, language switch, simulation gate passed",
   );

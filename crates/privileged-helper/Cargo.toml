@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+monthe-ipc = { path = "../ipc" }
 sanitize = { path = "../sanitize" }
 block-io = { path = "../block-io", optional = true }
 serde.workspace = true
@@ -16,11 +17,13 @@ sha2.workspace = true
 
 [features]
 default = []
+device-format = ["dep:tempfile"]
 # Physical drives. Off by default until the independent review (J4, ADR 08).
 device-write = ["dep:block-io"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
+tempfile = { version = "3", optional = true }
 
 [[bin]]
 name = "monthe-eraser"

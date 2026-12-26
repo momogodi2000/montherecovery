@@ -115,10 +115,12 @@ Tests: malformed, oversized, replayed, unknown command, wrong peer, timeout, out
 [Reader design and test boundaries](../security/READER.md). Elevation on installed binaries awaits WP7. The quick scan uses the per-operation cache. Other operations read directly through the authenticated source.
 
 WP4. Write assistant channel and logical formatting (EFF-01)
-[ ] monthe-eraser moves to crates/ipc; reuse Session, single-use token and sanitize::engine::refusals. Reader and writer stay separate binaries.
+[x] monthe-eraser moves to crates/ipc; reuse Session, single-use token and sanitize::engine::refusals. Reader and writer stay separate binaries.
 [ ] format{target, filesystem, label}: allow-list FAT32, exFAT, NTFS (Windows), ext4 (Linux); OS formatter called by absolute path with fixed argument list, no shell; label validated; refuse system, mounted-in-use, read-only, ambiguous identity; typed phrase FORMATER <label>; identity re-read just before; journal entry; progress as reported by the tool (indeterminate if none).
-[ ] UI screen: identity, capacity, current filesystem, data-loss warning, "formatting is not secure erasure". Feature device-format, off in releases; the screen says why.
+[x] UI screen: identity, capacity, current filesystem, data-loss warning, "formatting is not secure erasure". Feature device-format, off in releases; the screen says why.
 [ ] Virtual-disk tests in CI for format and device.rs erase. docs/security/HARDWARE_VALIDATION.md: supported devices, procedure, interruption and unplug cases, sign-off by an independent reviewer.
+WP4 evidence: [validation protocol](../security/HARDWARE_VALIDATION.md). The UI and session simulate formatting. Linux laboratory formatters accept only newly created scratch images. Windows formatting, a full virtual-device erase through the locking backend, independent approval and real media validation remain outstanding.
+
 WP5. Isolated preview
 [ ] Binary monthe-preview: receives at most N bytes on stdin, returns text, hex or a re-encoded PNG thumbnail (decode with the image crate, limits on dimensions and allocation). Move logic out of evidence::Store::preview.
 [ ] Sandbox: Windows low-integrity token + job object (memory cap, CPU time, one process); Linux landlock (no filesystem) + rlimits. 5 s timeout. Document what the sandbox does not prevent.

@@ -192,3 +192,36 @@ impl Backend for Devices {
         })
     }
 }
+
+#[test]
+fn aligned_io_on_a_new_virtual_image_only() {
+    // Exercise the real device I/O methods without resolving a physical drive.
+    let file = tempfile::tempfile().unwrap();
+    file.set_len(1 << 20).unwrap();
+    let mut device = DeviceTarget {
+        disk: Disk {
+            id: "synthetic".into(),
+            model: "test".into(),
+            bytes: 1 << 20,
+            serial: None,
+            bus: "virtual".into(),
+            sector: 512,
+            physical_sector: 4096,
+            system: false,
+            read_only: false,
+            volumes: vec![],
+        },
+        original: Identity::default(),
+        file: Some(file),
+    };
+    let mut buf = vec![0xa5; 1 << 20];
+    device.write_at(0, &buf).unwrap();
+    device.flush().unwrap();
+    buf.fill(0);
+    device.read_at(0, &mut buf).unwrap();
+    assert!(buf.iter().all(|b| *b == 0xa5));
+    device.write_at(0, &vec![0; 1 << 20]).unwrap();
+    device.flush().unwrap();
+    device.read_at(0, &mut buf).unwrap();
+    assert!(buf.iter().all(|b| *b == 0));
+}
