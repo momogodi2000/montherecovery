@@ -1,54 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { ArrowRight, ShieldCheck, type LucideIcon } from "lucide-react";
+import { FolderOpen, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 type T = (fr: string, en: string) => string;
 
-/** The three starting points and the read-only reminder. */
+/** The drives first, then what can be done without one, and recent work. */
 export function Home<Id extends string>({
   t,
-  names,
+  drives,
+  image,
   actions,
+  names,
   go,
+  sessions,
 }: {
   t: T;
+  drives: ReactNode;
+  image: () => void;
+  actions: readonly { id: Id; icon: LucideIcon; desc: string }[];
   names: Record<Id, string>;
-  actions: readonly {
-    id: Id;
-    icon: LucideIcon;
-    desc: string;
-    link: string;
-  }[];
   go: (id: Id) => void;
+  sessions: ReactNode;
 }) {
   return (
     <>
-      <p>
+      <p className="lead">
         {t(
-          "Vos fichiers, votre disque, vos décisions.",
-          "Your files, your drive, your decisions.",
+          "Choisissez le support à lire. Rien n’y est jamais écrit.",
+          "Choose the drive to read. Nothing is ever written to it.",
         )}
       </p>
-      <div className="cards">
-        {actions.map(({ id, icon: Icon, desc, link }) => (
-          <button key={id} onClick={() => go(id)}>
-            <span className="symbol">
-              <Icon />
-            </span>
-            <strong>{names[id]}</strong>
-            <span>{desc}</span>
-            <b>
-              {link}
-              <ArrowRight />
-            </b>
-          </button>
-        ))}
-      </div>
-      <div className="note">
-        <ShieldCheck />
-        {t(
-          "La récupération lit uniquement la source. Pour exporter vos fichiers, préparez un autre disque physique.",
-          "Recovery only reads the source. Have a separate physical disk ready for export.",
-        )}
+      {drives}
+      <button className="open-image" onClick={image}>
+        <FolderOpen />
+        {t("Ou ouvrir une image disque (RAW)", "Or open a disk image (RAW)")}
+      </button>
+      <div className="split">
+        <section aria-labelledby="tasks-title">
+          <h2 id="tasks-title">{t("Tâches", "Tasks")}</h2>
+          <ul className="tasks">
+            {actions.map(({ id, icon: Icon, desc }) => (
+              <li key={id}>
+                <Icon />
+                <button className="plain" onClick={() => go(id)}>
+                  {names[id]}
+                </button>
+                <p>{desc}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {sessions}
       </div>
     </>
   );

@@ -1,5 +1,17 @@
 # Release notes / Notes de version
 
+## 0.3.0 (pre-release, not published / préversion, non publiée)
+
+- New interface: navy navigation, light and dark themes, a Settings screen.
+- Connected drives with model, letters, capacity, free space, volume names and file systems, read from Windows Storage management and the Linux kernel (sysfs, udev, statvfs).
+- A drive the system refuses now asks for permission by itself.
+- Results summarised by type, scan speed and time left.
+
+- Nouvelle interface : navigation bleu nuit, thèmes clair et sombre, écran Réglages.
+- Supports connectés avec modèle, lettres, capacité, espace libre, noms et formats des volumes, lus auprès de la gestion du stockage de Windows et du noyau Linux (sysfs, udev, statvfs).
+- Un support refusé par le système demande désormais l’autorisation de lui-même.
+- Résultats résumés par type, vitesse d’analyse et temps restant.
+
 ## 0.2.0 (pre-release, not published / préversion, non publiée)
 
 - Windows setup wizard and Linux `.deb` / AppImage.

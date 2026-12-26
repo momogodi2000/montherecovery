@@ -26,7 +26,7 @@ sudo apt install ./"Monthe Recovery"_*_amd64.deb
 La licence est présentée dans le guide de premier lancement et dans **À propos**.
 
 ## Lancement et autorisations
-Ouvrez **Monthe Recovery** depuis le menu des applications, avec votre compte habituel. **Déverrouiller le disque physique** ouvre une demande polkit pour le seul assistant de lecture. Les images n’en ont pas besoin.
+Ouvrez **Monthe Recovery** depuis le menu des applications, avec votre compte habituel. Choisir un disque ouvre une demande polkit pour le seul assistant de lecture. Les images n’en ont pas besoin.
 
 ## AppImage
 Rendez-la exécutable et lancez-la. Elle travaille sur des images mais **ne peut pas déverrouiller de disque physique**, l’assistant devant être installé dans un dossier appartenant à root.

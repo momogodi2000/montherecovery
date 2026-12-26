@@ -9,6 +9,8 @@ import { Migration } from "./Migration";
 import { About } from "./About";
 import { HistoryActions } from "./History";
 import { Home } from "./Home";
+import { Drives } from "./Drives";
+import { SettingsPage, type Theme } from "./Settings";
 import { Results } from "./Results";
 import { Types } from "./Types";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -20,6 +22,7 @@ import {
   ChevronRight,
   CircleAlert,
   Database,
+  Eraser,
   FileSearch,
   FolderOpen,
   HardDrive,
@@ -30,7 +33,7 @@ import {
   LockKeyhole,
   Play,
   Search,
-  ShieldCheck,
+  Settings2,
   Square,
   Trash2,
   Usb,
@@ -46,13 +49,18 @@ import {
 } from "./api";
 import "./style.css";
 
-type Page = "home" | "recover" | "manage" | "erase" | "history" | "about";
+type Page =
+  "home" | "recover" | "manage" | "erase" | "history" | "settings" | "about";
 function App() {
   const [en, language] = useState(localStorage.getItem("lang") === "en");
   const t = (fr: string, eng: string) => (en ? eng : fr);
   const [page, navigate] = useState<Page>("home");
   const [source, setSource] = useState<Source>();
-  const [disks, setDisks] = useState<Disk[]>([]);
+  const [disks, setDisks] = useState<Disk[]>();
+  const [listing, list] = useState(false);
+  const [theme, paint] = useState<Theme>(
+    (localStorage.getItem("theme") as Theme) || "system",
+  );
   const [jobs, setJobs] = useState<Job[]>([]);
   const [current, focus] = useState<number>();
   const [resume, setResume] = useState<Job>();
@@ -71,6 +79,7 @@ function App() {
     manage: t("Gérer un support", "Manage storage"),
     erase: t("Effacer", "Erase"),
     history: t("Sessions", "Sessions"),
+    settings: t("Réglages", "Settings"),
     about: t("À propos", "About"),
   };
   const modes: Record<string, string> = {
@@ -116,8 +125,12 @@ function App() {
       "Source unavailable. Check the connection.",
     ),
     ACCESS_DENIED: t(
-      "Accès refusé. Utilisez une image RAW accessible en lecture.",
-      "Access denied. Use a readable RAW image.",
+      "Le système a refusé la lecture. Réessayez et acceptez la demande d’autorisation.",
+      "The system refused to read it. Try again and accept the permission request.",
+    ),
+    READER_UNAVAILABLE: t(
+      "Autorisation refusée, ou assistant de lecture absent. Installez l’application avec son installateur, puis acceptez la demande.",
+      "Permission refused, or the read assistant is missing. Install the app with its installer, then accept the request.",
     ),
     BUSY: t(
       "Une opération est déjà en cours. Consultez les sessions.",
@@ -197,6 +210,38 @@ function App() {
     };
   }, []);
   useEffect(() => {
+    if (theme === "system") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+  // The list is read at start, on demand and when the window regains focus.
+  const read = useRef(0);
+  async function scanDrives() {
+    read.current = Date.now();
+    list(true);
+    try {
+      const devices = await rpc<Disk[]>("list_devices");
+      setDisks(devices);
+      for (const d of devices)
+        rpc<string>("disk_health", { disk: d.id })
+          .then((value) => setHealth((h) => ({ ...h, [d.id]: value })))
+          .catch(() => {});
+    } catch (e) {
+      setDisks([]);
+      handle(e);
+    } finally {
+      list(false);
+    }
+  }
+  useEffect(() => {
+    scanDrives();
+    const back = () => {
+      if (Date.now() - read.current > 5000) scanDrives();
+    };
+    window.addEventListener("focus", back);
+    return () => window.removeEventListener("focus", back);
+  }, []);
+  useEffect(() => {
     rpc<Settings>("get_settings")
       .then((value) => {
         configure(value);
@@ -220,7 +265,7 @@ function App() {
           .catch(() => {});
     }
   }, [job?.id, job?.state]);
-  // Alt+1 to Alt+6 open the six screens.
+  // Alt+1 to Alt+7 open the seven screens.
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const pages: Page[] = [
@@ -229,6 +274,7 @@ function App() {
         "manage",
         "erase",
         "history",
+        "settings",
         "about",
       ];
       const next =
@@ -246,7 +292,6 @@ function App() {
     focus(undefined);
     setSource(undefined);
     setResume(undefined);
-    setDisks([]);
     fail(undefined);
     notify("");
   }
@@ -255,14 +300,30 @@ function App() {
     setResume(j);
     if (j.state === "done") focus(j.id);
   }
-  async function pick(d?: Disk, unlock = false) {
-    const s = await (d
-      ? rpc<Source>(unlock ? "unlock" : "probe", { disk: d.id })
-      : rpc<Source | null>("pick_image"));
-    if (s) {
-      setSource(s);
-      setDisks([]);
-    }
+  /** A physical drive needs permission: ask for it as soon as it is refused. */
+  async function pick(d?: Disk) {
+    let chosen: Source | null;
+    if (!d) chosen = await rpc<Source | null>("pick_image");
+    else
+      try {
+        chosen = await rpc<Source>("probe", { disk: d.id });
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== "ACCESS_DENIED") throw e;
+        notify(
+          t(
+            "Acceptez la demande d’autorisation pour lire ce disque.",
+            "Accept the permission request to read this drive.",
+          ),
+        );
+        chosen = await rpc<Source>("unlock", { disk: d.id });
+        notify("");
+      }
+    if (chosen) setSource(chosen);
+  }
+  /** From the home screen: open the task and select the drive at once. */
+  function open_on(target: Page, d?: Disk) {
+    go(target);
+    task(() => pick(d));
   }
   async function start(mode: string, prior?: number) {
     if (!source) return;
@@ -299,95 +360,53 @@ function App() {
       id: "recover" as const,
       icon: FileSearch,
       desc: t(
-        "Retrouvez des fichiers supprimés sur une carte, un disque ou une image RAW.",
-        "Find deleted files on a card, drive or RAW image.",
+        "Retrouver des fichiers supprimés ou perdus.",
+        "Find deleted or lost files.",
       ),
-      link: t("Lancer la récupération", "Start recovery"),
     },
     {
       id: "manage" as const,
       icon: Usb,
       desc: t(
-        "Identifiez un volume, parcourez ses fichiers ou créez une image disque.",
-        "Identify a volume, browse files or create a disk image.",
+        "Diagnostiquer, parcourir, copier en image ou migrer.",
+        "Diagnose, browse, image or migrate.",
       ),
-      link: t("Examiner un support", "Inspect storage"),
     },
     {
       id: "erase" as const,
-      icon: Trash2,
+      icon: Eraser,
       desc: t(
-        "Découvrez les contrôles nécessaires avant de céder un support.",
-        "Review the safety checks before giving away a drive.",
+        "Préparer une cession. Simulation uniquement.",
+        "Prepare a handover. Simulation only.",
       ),
-      link: t("Voir la simulation", "View simulation"),
     },
   ];
+  const drives = (
+    choose: (d: Disk) => { label: string; run: () => void; main?: boolean }[],
+  ) => (
+    <Drives
+      disks={disks}
+      health={health}
+      loading={listing}
+      reload={scanDrives}
+      t={t}
+      bytes={bytes}
+      actions={choose}
+    />
+  );
   const pickers = (
     <div className="pick">
-      <button className="primary" onClick={() => task(() => pick())}>
+      {drives((d) => [
+        {
+          label: t("Choisir", "Choose"),
+          run: () => task(() => pick(d)),
+          main: true,
+        },
+      ])}
+      <button onClick={() => task(() => pick())}>
         <FolderOpen />
         {t("Ouvrir une image RAW", "Open RAW image")}
       </button>
-      <button
-        onClick={() =>
-          task(async () => {
-            const devices = await rpc<Disk[]>("list_devices");
-            setDisks(devices);
-            for (const d of devices)
-              rpc<string>("disk_health", { disk: d.id })
-                .then((value) => setHealth((h) => ({ ...h, [d.id]: value })))
-                .catch(() => {});
-            if (!devices.length)
-              notify(t("Aucun disque détecté.", "No disks found."));
-          })
-        }
-      >
-        <HardDrive />
-        {t("Afficher les disques", "Show drives")}
-      </button>
-      {disks.length > 0 && (
-        <p>
-          {t(
-            "Le déverrouillage demande une autorisation système (UAC ou polkit). Seul l’assistant de lecture reçoit cette autorisation. Il ne peut pas écrire sur le disque.",
-            "Unlocking prompts for system permission (UAC or polkit). Only the read assistant receives permission. It cannot write to the drive.",
-          )}
-        </p>
-      )}
-      {disks.map((d) => (
-        <div className="row" key={d.id}>
-          <button
-            className="disk"
-            key={d.id}
-            onClick={() => task(() => pick(d))}
-          >
-            <HardDrive />
-            {d.model} · {d.bus} · {bytes(d.bytes)} · #{d.id}
-            <ChevronRight />
-          </button>
-          <button onClick={() => task(() => pick(d, true))}>
-            <LockKeyhole />
-            {t("Déverrouiller le disque physique", "Unlock physical drive")} #
-            {d.id}
-          </button>
-          {health[d.id] === "warning" || health[d.id] === "failing" ? (
-            <div className="alert" role="alert">
-              <CircleAlert />
-              {t(
-                "Le système signale un disque en mauvais état. Créez d’abord une image, puis travaillez sur la copie.",
-                "The system reports this drive as unhealthy. Create an image first, then work on the copy.",
-              )}
-            </div>
-          ) : (
-            <small>
-              {t("État de santé : ", "Health: ")}
-              {health[d.id] === "healthy"
-                ? t("correct selon le système", "good according to the system")
-                : t("non disponible", "unavailable")}
-            </small>
-          )}
-        </div>
-      ))}
     </div>
   );
   const sessions = (all: boolean) => (
@@ -424,7 +443,8 @@ function App() {
               disabled={j.state === "cancelled"}
             >
               <Database />
-              {modes[j.mode]} · {bytes(j.size)}
+              {modes[j.mode]} {bytes(j.size)}, {j.count}{" "}
+              {t("fichiers", "files")}
               <span>
                 {new Date(j.created).toLocaleString(en ? "en" : "fr")}
               </span>
@@ -513,6 +533,7 @@ function App() {
             { id: "home", icon: House },
             ...actions,
             { id: "history", icon: History },
+            { id: "settings", icon: Settings2 },
             { id: "about", icon: Info },
           ] as const
         ).map(({ id, icon: Icon }) => (
@@ -529,7 +550,7 @@ function App() {
         <small>
           Monthe Recovery
           <br />
-          0.2.0 · {t("Préversion", "Pre-release")}
+          {t("Version 0.3.0, préversion", "Version 0.3.0, pre-release")}
         </small>
       </nav>
       <main aria-busy={busy}>
@@ -564,9 +585,7 @@ function App() {
             </button>
           )}
           <h1 ref={heading} tabIndex={-1}>
-            {page === "home"
-              ? t("Que voulez-vous faire ?", "What would you like to do?")
-              : names[page]}
+            {page === "home" ? t("Vos supports", "Your drives") : names[page]}
           </h1>
           {error && (
             <div className="alert" role="alert">
@@ -586,21 +605,46 @@ function App() {
             </div>
           )}
           {page === "home" && (
-            <>
-              <Home t={t} names={names} actions={actions} go={go} />
-              {sessions(false)}
-            </>
+            <Home
+              t={t}
+              names={names}
+              actions={actions}
+              go={go}
+              image={() => open_on("recover")}
+              drives={drives((d) => [
+                {
+                  label: t("Retrouver des fichiers", "Find files"),
+                  run: () => open_on("recover", d),
+                  main: true,
+                },
+                {
+                  label: t("Examiner", "Inspect"),
+                  run: () => open_on("manage", d),
+                },
+              ])}
+              sessions={sessions(false)}
+            />
           )}
           {page === "about" && <About t={t} en={en} />}
+          {page === "settings" && (
+            <SettingsPage
+              t={t}
+              en={en}
+              language={language}
+              theme={theme}
+              paint={paint}
+              settings={settings}
+              configure={configure}
+              task={task}
+              notify={notify}
+            />
+          )}
           {page === "history" && (
             <>
               {sessions(true)}
               <HistoryActions
                 t={t}
-                en={en}
                 empty={!jobs.length}
-                settings={settings}
-                configure={configure}
                 task={task}
                 refresh={refresh}
                 notify={notify}

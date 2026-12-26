@@ -7,7 +7,7 @@ Windows 10 version 1809 ou ultérieure, 64 bits (x64) ; composant Microsoft Edge
 Le paquet est `Monthe-Recovery-<version>-windows-x64-setup.exe`, produit par la CI du dépôt (artefact `monthe-recovery-windows-x64`) ou par `python scripts/build_installer.py`. Comparez son empreinte avec `SHA256SUMS` :
 
 ```powershell
-Get-FileHash .\Monthe-Recovery-0.2.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Monthe-Recovery-0.3.0-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 Il n’est **pas signé** : SmartScreen signale un éditeur inconnu. Ne continuez que si l’empreinte correspond.
@@ -44,7 +44,7 @@ Ces captures viennent d’une construction sans élévation du même script, arr
 ![Récapitulatif](../images/installer/fr/07-summary.png)
 
 ## Premier lancement et autorisations
-Lancez-le depuis le menu Démarrer, sans « Exécuter en tant qu’administrateur ». Seul **Déverrouiller le disque physique** provoque une demande UAC.
+Lancez-le depuis le menu Démarrer, sans « Exécuter en tant qu’administrateur ». Seul le choix d’un disque physique provoque une demande UAC.
 
 ## Mise à jour
 Lancez l’installateur plus récent. Historique et réglages sont conservés. Une installation 0.1.0 « pour mon compte » est une copie distincte : désinstallez-la dans les Paramètres Windows.

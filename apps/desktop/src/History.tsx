@@ -1,25 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Trash2 } from "lucide-react";
-import { rpc, type Settings } from "./api";
+import { rpc } from "./api";
 
 type T = (fr: string, en: string) => string;
 
-/** History actions (verify, export, delete) and the application settings. */
+/** History actions: verify an export, export or delete the history. */
 export function HistoryActions({
   t,
-  en,
   empty,
-  settings,
-  configure,
   task,
   refresh,
   notify,
 }: {
   t: T;
-  en: boolean;
   empty: boolean;
-  settings?: Settings;
-  configure: (value: Settings) => void;
   task: (fn: () => Promise<void>) => void;
   refresh: () => Promise<void>;
   notify: (message: string) => void;
@@ -70,79 +64,6 @@ export function HistoryActions({
           {t("Tout supprimer", "Delete all")}
         </button>
       </div>
-      {settings && (
-        <section className="sheet">
-          <h2>{t("Réglages", "Settings")}</h2>
-          <label>
-            {t("Ressources utilisées pour les analyses", "Scan resource use")}
-            <select
-              value={settings.resource_mode ?? "eco"}
-              onChange={(e) =>
-                configure({
-                  ...settings,
-                  resource_mode: e.target.value as Settings["resource_mode"],
-                })
-              }
-            >
-              <option value="eco">
-                {t("Éco · priorité réduite", "Eco · lower priority")}
-              </option>
-              <option value="normal">Normal</option>
-              <option value="fast">
-                {t("Rapide · aperçus plus grands", "Fast · larger previews")}
-              </option>
-            </select>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={settings.masquer_chemins}
-              onChange={(e) =>
-                configure({
-                  ...settings,
-                  masquer_chemins: e.target.checked,
-                })
-              }
-            />
-            {t(
-              "Masquer les chemins dans les journaux et rapports",
-              "Mask paths in logs and reports",
-            )}
-          </label>
-          <label>
-            {t("Conserver les journaux (jours)", "Keep logs (days)")}{" "}
-            <input
-              type="number"
-              min={0}
-              max={3650}
-              value={settings.conserver_journaux_jours}
-              onChange={(e) =>
-                configure({
-                  ...settings,
-                  conserver_journaux_jours: Number(e.target.value),
-                })
-              }
-            />
-          </label>
-          <button
-            onClick={() =>
-              task(async () => {
-                await rpc("save_settings", {
-                  settings: { ...settings, langue: en ? "en" : "fr" },
-                });
-                notify(
-                  t(
-                    "Réglages enregistrés. Ils s’appliquent aux journaux au prochain démarrage.",
-                    "Settings saved. Log settings apply at next start.",
-                  ),
-                );
-              })
-            }
-          >
-            {t("Enregistrer", "Save")}
-          </button>
-        </section>
-      )}
     </>
   );
 }

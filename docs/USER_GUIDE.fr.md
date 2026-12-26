@@ -12,13 +12,13 @@ Non signé, non validé sur matériel réel. Essayez-le d’abord sur des images
 Voir le guide [Windows](installation/windows.fr.md) ou [Linux](installation/linux.fr.md). Au premier lancement, un guide en dix étapes présente les précautions, les autorisations, les limites et quelques réglages. Il ne touche à aucun support. Il n’apparaît qu’une fois ; le manuel et les documents juridiques restent dans **À propos**.
 
 ## L’interface
-- À gauche : **Accueil**, **Récupérer**, **Gérer un support**, **Effacer** (simulation), **Sessions**, **À propos**. Alt+1 à Alt+6 les ouvrent.
+- À gauche : **Accueil**, **Récupérer**, **Gérer un support**, **Effacer** (simulation), **Sessions**, **Réglages**, **À propos**. Alt+1 à Alt+7 les ouvrent.
 - En haut : français ou anglais. Les couleurs suivent le thème clair ou sombre du système.
 
 ## Choisir une source
 - **Ouvrir une image RAW** : un fichier image secteur par secteur. Aucune autorisation particulière.
-- **Afficher les disques** : liste les disques avec leur bus, leur taille et, sous Windows, l’état de santé signalé par le système. Imagez d’abord un disque signalé en mauvais état. « Non disponible » signifie que le système n’a rien indiqué.
-- **Déverrouiller le disque physique** : demande une autorisation système pour un petit assistant en lecture seule. Fonctionne uniquement avec l’application installée.
+- **Supports connectés** (accueil) : chaque support avec son modèle, ses lettres ou points de montage, sa capacité, l’espace libre, le nom et le format des volumes, et une barre à l’échelle de ses partitions (l’or est l’espace utilisé ; les hachures signifient que le système ne sait pas). La liste est lue au démarrage, avec **Actualiser**, et quand vous revenez sur la fenêtre. **Retrouver des fichiers** ou **Examiner** ouvre le support ; si le système refuse, la demande d’autorisation apparaît d’elle-même. Un disque signalé en mauvais état doit d’abord être copié en image.
+- **Autorisation** : lire un disque physique demande une autorisation système pour un petit assistant en lecture seule. Fonctionne uniquement avec l’application installée.
 
 Lisez le diagnostic : lisible, incompatible, corrompu, chiffré, défaillant ou non détecté.
 

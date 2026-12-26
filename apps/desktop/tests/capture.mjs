@@ -43,7 +43,12 @@ try {
     page.getByRole("button", { name, exact: true }).first();
   const shot = async (lang, name) => {
     await page.waitForTimeout(400);
-    await page.screenshot({ path: resolve(out, lang, name + ".png") });
+    // The drive list shows this computer's hardware: masked in published captures.
+    await page.screenshot({
+      path: resolve(out, lang, name + ".png"),
+      mask: process.env.SHOW_DRIVES ? [] : [page.locator(".drives ul")],
+      maskColor: "#c4cfdf",
+    });
   };
   // French then English version of the screen currently shown.
   const both = async (name) => {
@@ -62,6 +67,7 @@ try {
     await button("Ouvrir l’application").click();
   }
   await button("Accueil").waitFor();
+  await page.locator(".drives li").first().waitFor();
   await both("03-home");
 
   await button("Récupérer").click();
@@ -91,6 +97,7 @@ try {
     ["07-manage", "Gérer un support"],
     ["08-erase", "Effacer"],
     ["09-sessions", "Sessions"],
+    ["12-settings", "Réglages"],
     ["10-about", "À propos"],
   ]) {
     await button(fr).click();

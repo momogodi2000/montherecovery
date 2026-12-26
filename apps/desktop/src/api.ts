@@ -95,7 +95,16 @@ export type Disk = {
   bus: string;
   bytes: number;
   sector: number;
-  volumes: { id: string; bytes: number; mounts: string[] }[];
+  system: boolean;
+  volumes: Volume[];
+};
+export type Volume = {
+  partition: string;
+  label: string;
+  fs: string;
+  size: number;
+  free: number | null;
+  mounts: string[];
 };
 export type Receipt = { name: string; sha256?: string; error?: string };
 export class ApiError extends Error {

@@ -148,6 +148,9 @@ pub struct PartitionInfo {
     pub mounts: Vec<String>,
 }
 
+mod volumes;
+pub use volumes::{volume_details, VolumeDetail};
+
 #[cfg(windows)]
 mod windows_inventory;
 #[cfg(windows)]

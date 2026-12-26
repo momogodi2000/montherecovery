@@ -26,6 +26,56 @@ try {
         }
         const { id, cmd } = args.message;
         if (cmd === "history") window.historyCalls++;
+        if (cmd === "disk_health")
+          return { v: 1, id, ok: true, data: "healthy" };
+        if (cmd === "list_devices")
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: [
+              {
+                id: "1",
+                model: "SanDisk Ultra",
+                bus: "USB",
+                bytes: 62914560000,
+                sector: 512,
+                system: false,
+                volumes: [
+                  {
+                    partition: "1",
+                    label: "PHOTOS",
+                    fs: "exFAT",
+                    size: 62912462848,
+                    free: 12912462848,
+                    mounts: ["D:\\"],
+                  },
+                ],
+              },
+            ],
+          };
+        if (cmd === "probe")
+          return {
+            v: 1,
+            id,
+            ok: false,
+            error: { code: "ACCESS_DENIED" },
+          };
+        if (cmd === "unlock") {
+          window.unlocked = args.message.params.disk;
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: {
+              id: 2,
+              name: "SanDisk Ultra (D:)",
+              format: "Exfat",
+              size: 62914560000,
+              sector: 512,
+            },
+          };
+        }
         if (cmd === "history")
           return { v: 1, id, ok: true, data: window.jobs || [] };
         if (cmd === "start_scan") {
@@ -43,6 +93,8 @@ try {
           ];
           return { v: 1, id, ok: true, data: 7 };
         }
+        if (cmd === "summary")
+          return { v: 1, id, ok: true, data: [["png", 1, 2048]] };
         if (cmd === "list_candidates") {
           window.query = args.message.params;
           return {
@@ -160,8 +212,19 @@ try {
         fullPage: true,
       });
   }
+  // A refused drive asks for permission and opens, without a second button.
   await page.setViewportSize({ width: 1180, height: 800 });
-  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.getByText("SanDisk Ultra (D:)").waitFor();
+  await page
+    .getByRole("button", {
+      name: "Retrouver des fichiers : SanDisk Ultra (D:)",
+    })
+    .click();
+  await page.getByRole("heading", { name: "SanDisk Ultra (D:)" }).waitFor();
+  assert.equal(await page.evaluate(() => window.unlocked), "1");
+  await page.getByRole("button", { name: "Accueil", exact: true }).click();
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).first();
   await button("Gérer un support").focus();
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { name: "Gérer un support" }).waitFor();

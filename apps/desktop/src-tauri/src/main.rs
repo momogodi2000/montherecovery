@@ -126,6 +126,9 @@ enum Command {
     ListFolders {
         job_id: i64,
     },
+    Summary {
+        job_id: i64,
+    },
     ExportSelection {
         source_id: u64,
         job_id: i64,
@@ -231,7 +234,8 @@ impl Desktop {
             source: Arc::new(source),
         };
         *self.unlocked.lock().map_err(|_| "BUSY")? = Some(active);
-        self.select(format!("disk:{id}"), format!("Disk {id}"))
+        let name = device_name(&id);
+        self.select(format!("disk:{id}"), name)
     }
     fn log(&self, code: &str, subject: Option<&str>) {
         // The journal must never make an operation fail.
@@ -368,7 +372,7 @@ impl Desktop {
     fn process(&self, app: AppHandle, cmd: Command) -> Result<Value> {
         match cmd {
             Command::Unlock { disk } => self.unlock(disk),
-            Command::ListDevices => Ok(json!(inventory::list().map_err(|e| errors::code(&e))?)),
+            Command::ListDevices => list_devices(),
             Command::PickImage => {
                 let Some(file) = app.dialog().file().blocking_pick_file() else {
                     return Ok(Value::Null);
@@ -382,7 +386,10 @@ impl Desktop {
                         .into_owned(),
                 )
             }
-            Command::Probe { disk } => self.select(format!("disk:{disk}"), format!("Disk {disk}")),
+            Command::Probe { disk } => {
+                let name = device_name(&disk);
+                self.select(format!("disk:{disk}"), name)
+            }
             Command::History => Ok(json!(self.reads.lock().map_err(|_| "BUSY")?.jobs()?)),
             Command::Delete { job_id } => {
                 self.writes.try_lock().map_err(|_| "BUSY")?.delete(job_id)?;
@@ -410,6 +417,11 @@ impl Desktop {
             } => Ok(json!(self.reads.lock().map_err(|_| "BUSY")?.page_sorted(
                 job_id, after, &status, &search, &ext, &sort, &folder, limit
             )?)),
+            Command::Summary { job_id } => Ok(json!(self
+                .reads
+                .lock()
+                .map_err(|_| "BUSY")?
+                .summary(job_id)?)),
             Command::ListFolders { job_id } => Ok(json!(self
                 .reads
                 .lock()
@@ -471,6 +483,52 @@ impl Desktop {
             Command::MigrationStep { step, phrase } => self.migration_step(&app, &step, &phrase),
             Command::RequestErasePlan { source_id } => self.erase_plan(source_id),
         }
+    }
+}
+
+/// Every drive with what the system knows about its volumes.
+fn list_devices() -> Result<Value> {
+    let disks = inventory::list().map_err(|e| errors::code(&e))?;
+    let details = monthe_platform::volume_details(&disks);
+    Ok(disks
+        .iter()
+        .map(|d| {
+            let mut value = json!(d);
+            value["volumes"] = json!(details
+                .iter()
+                .filter(|v| v.disk == d.id)
+                .collect::<Vec<_>>());
+            value
+        })
+        .collect::<Vec<_>>()
+        .into())
+}
+
+/// The model a person recognises, with its drive letters or mount points.
+fn device_name(id: &str) -> String {
+    let fallback = || format!("Disk {id}");
+    let Ok(disks) = inventory::list() else {
+        return fallback();
+    };
+    let Some(disk) = disks.iter().find(|d| d.id == id) else {
+        return fallback();
+    };
+    let mounts: Vec<_> = disk
+        .volumes
+        .iter()
+        .flat_map(|v| &v.mounts)
+        .filter(|m| !m.starts_with(r"\\?\"))
+        .map(|m| m.trim_end_matches('\\'))
+        .collect();
+    let model = if disk.model.trim().is_empty() {
+        fallback()
+    } else {
+        disk.model.trim().to_owned()
+    };
+    if mounts.is_empty() {
+        model
+    } else {
+        format!("{model} ({})", mounts.join(", "))
     }
 }
 

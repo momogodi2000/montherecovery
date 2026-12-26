@@ -7,7 +7,7 @@ Windows 10 version 1809 or later, 64-bit (x64); Microsoft Edge WebView2 runtime 
 The package is `Monthe-Recovery-<version>-windows-x64-setup.exe`, produced by the repository's CI (artifact `monthe-recovery-windows-x64`) or by `python scripts/build_installer.py`. Compare its digest with `SHA256SUMS`:
 
 ```powershell
-Get-FileHash .\Monthe-Recovery-0.2.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Monthe-Recovery-0.3.0-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 It is **not signed**: Windows SmartScreen warns about an unknown publisher. Continue only if the digest matches.
@@ -44,7 +44,7 @@ These screenshots come from a no-elevation build of the same script, stopped bef
 ![Summary](../images/installer/en/07-summary.png)
 
 ## First launch and permissions
-Start it from the Start menu with a standard launch (not "Run as administrator"). Only **Unlock physical drive** triggers a UAC prompt.
+Start it from the Start menu with a standard launch (not "Run as administrator"). Only choosing a physical drive triggers a UAC prompt.
 
 ## Upgrade
 Run the newer installer. History and settings are kept. A 0.1.0 per-user installation is a separate copy: uninstall it in Windows Settings.

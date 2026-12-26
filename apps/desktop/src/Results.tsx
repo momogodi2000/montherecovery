@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -20,8 +20,6 @@ import {
 type T = (fr: string, en: string) => string;
 const PAGE = 50;
 const LIMIT = 500;
-const EXTENSIONS =
-  "png jpg pdf zip docx xlsx gif mp4 wav avi sqlite 7z rar".split(" ");
 
 /** One scan: progress, filtered results, preview, verified export and reports. */
 export function Results({
@@ -64,10 +62,20 @@ export function Results({
   const [folder, open] = useState("");
   const [folders, known] = useState<string[]>([]);
   const [receipts, report] = useState<Receipt[]>([]);
+  const [kinds, count] = useState<[string, number, number][]>([]);
+  // Speed since this screen started watching the scan.
+  const since = useRef<{ at: number; offset: number }>(undefined);
   const [preview, show] = useState<{ name: string; value: Preview }>();
   const [operator, sign] = useState("");
   const [keep, keepFolders] = useState(true);
   const running = job.state === "running" || job.state === "created";
+  if (!running) since.current = undefined;
+  else if (!since.current && job.offset)
+    since.current = { at: Date.now(), offset: job.offset };
+  const elapsed = since.current ? (Date.now() - since.current.at) / 1000 : 0;
+  const speed =
+    elapsed > 2 ? (job.offset - since.current!.offset) / elapsed : 0;
+  const left = speed > 0 ? (job.size - job.offset) / speed : 0;
   const needed = [...chosen.values()].reduce((a, b) => a + b, 0);
   const listing = (after: number, limit: number) =>
     rpc<FileRow[]>("list_candidates", {
@@ -95,6 +103,11 @@ export function Results({
     };
   }, [job.id, status, query, ext, sort, folder, offset, job.count, job.state]);
   useEffect(() => {
+    rpc<[string, number, number][]>("summary", { job_id: job.id })
+      .then(count)
+      .catch(handle);
+  }, [job.id, job.count, job.state]);
+  useEffect(() => {
     if (job.mode === "quick" && !running)
       rpc<string[]>("list_folders", { job_id: job.id })
         .then(known)
@@ -114,7 +127,7 @@ export function Results({
     <section className="sheet">
       <div className="row">
         <h2>
-          {modes[job.mode]} · {states[job.state]}
+          {modes[job.mode]}, {states[job.state].toLowerCase()}
         </h2>
         <span>
           {job.count} {t("résultat(s)", "result(s)")}
@@ -130,6 +143,15 @@ export function Results({
             {job.mode === "deep" && (
               <span>
                 {bytes(job.offset)} / {bytes(job.size)}
+                {speed > 0 &&
+                  `, ${bytes(Math.round(speed))}/s, ${
+                    left < 90
+                      ? t(
+                          "moins de 2 minutes restantes",
+                          "under 2 minutes left",
+                        )
+                      : `${Math.round(left / 60)} ${t("minutes restantes", "minutes left")}`
+                  }`}
               </span>
             )}
             {["pause_job", "cancel_job"].map((cmd, i) => (
@@ -171,13 +193,33 @@ export function Results({
           {labels[job.last_event] ?? job.last_event}
         </div>
       )}
+      {kinds.length > 0 && (
+        <div
+          className="chips"
+          role="group"
+          aria-label={t("Type de fichier", "File type")}
+        >
+          {[["", job.count, 0] as [string, number, number], ...kinds].map(
+            ([kind, files, size]) => (
+              <button
+                key={kind}
+                aria-pressed={ext === kind}
+                onClick={() => from(type)(kind)}
+              >
+                {kind ? kind.toUpperCase() : t("Tous les types", "All types")}
+                <small>
+                  {files}
+                  {size > 0 && `, ${bytes(size)}`}
+                </small>
+              </button>
+            ),
+          )}
+        </div>
+      )}
       <div className="filters">
         <input
           type="search"
-          placeholder={t(
-            "Rechercher un nom ou une extension",
-            "Search names or extensions",
-          )}
+          placeholder={t("Rechercher un nom", "Search names")}
           aria-label={t("Rechercher", "Search")}
           value={query}
           onChange={(e) => from(search)(e.target.value)}
@@ -191,18 +233,6 @@ export function Results({
           {["valid", "partial", "suspect", "unverifiable"].map((k) => (
             <option key={k} value={k}>
               {states[k]}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label={t("Type de fichier", "File type")}
-          value={ext}
-          onChange={(e) => from(type)(e.target.value)}
-        >
-          <option value="">{t("Tous les types", "All types")}</option>
-          {EXTENSIONS.map((k) => (
-            <option key={k} value={k}>
-              {k.toUpperCase()}
             </option>
           ))}
         </select>
@@ -259,33 +289,48 @@ export function Results({
                     />
                     {r.name}
                   </label>
-                  <small>
-                    {r.deleted ? t("Supprimé · ", "Deleted · ") : ""}
-                    {r.modified || "—"} · {r.offset ?? "—"} ·{" "}
-                    {job.mode === "deep"
-                      ? t("signature", "signature")
-                      : t("métadonnées", "metadata")}
-                    {r.copies > 1 &&
-                      ` · ${r.copies} ${t("contenus identiques", "identical copies")}`}
-                  </small>
-                  <button
-                    className="plain"
-                    disabled={!source}
-                    onClick={() =>
-                      task(async () =>
-                        show({
-                          name: r.name,
-                          value: await rpc<Preview>("preview", {
-                            source_id: source?.id,
-                            job_id: job.id,
-                            id: r.id,
+                  <small className="meta">
+                    {r.deleted && <span>{t("Supprimé", "Deleted")}</span>}
+                    {r.modified && (
+                      <span>{r.modified.slice(0, 16).replace("T", " ")}</span>
+                    )}
+                    <span
+                      title={
+                        r.offset == null
+                          ? undefined
+                          : `${t("Position", "Offset")} ${r.offset}`
+                      }
+                    >
+                      {job.mode === "deep"
+                        ? t("Trouvé par signature", "Found by signature")
+                        : t("Trouvé par métadonnées", "Found by metadata")}
+                    </span>
+                    {r.copies > 1 && (
+                      <span>
+                        {r.copies}{" "}
+                        {t("contenus identiques", "identical copies")}
+                      </span>
+                    )}
+                    <button
+                      className="plain"
+                      disabled={!source}
+                      aria-label={`${t("Aperçu", "Preview")} : ${r.name}`}
+                      onClick={() =>
+                        task(async () =>
+                          show({
+                            name: r.name,
+                            value: await rpc<Preview>("preview", {
+                              source_id: source?.id,
+                              job_id: job.id,
+                              id: r.id,
+                            }),
                           }),
-                        }),
-                      )
-                    }
-                  >
-                    {t("Aperçu", "Preview")}
-                  </button>
+                        )
+                      }
+                    >
+                      {t("Aperçu", "Preview")}
+                    </button>
+                  </small>
                 </td>
                 <td>{bytes(r.size)}</td>
                 <td>{states[r.status]}</td>

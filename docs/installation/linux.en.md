@@ -26,7 +26,7 @@ sudo apt install ./"Monthe Recovery"_*_amd64.deb
 The licence is shown in the first-launch guide and under **About**.
 
 ## Launch and permissions
-Open **Monthe Recovery** from the application menu, as your normal user. **Unlock physical drive** opens a polkit prompt for the read assistant only. Images need no permission.
+Open **Monthe Recovery** from the application menu, as your normal user. Choosing a drive opens a polkit prompt for the read assistant only. Images need no permission.
 
 ## AppImage
 Make it executable and run it. It can work on images, but it **cannot unlock physical drives**, because the assistant must be installed in a root-owned folder.

@@ -12,13 +12,13 @@ Not signed, not validated on real hardware. Try it on images and working copies 
 See the [Windows](installation/windows.en.md) or [Linux](installation/linux.en.md) guide. At first launch a ten-step guide presents the precautions, the permissions, the limits and a few settings. It does not touch any storage. It is shown once; the manual and legal documents stay under **About**.
 
 ## The interface
-- Left: **Home**, **Recover**, **Manage storage**, **Erase** (simulation), **Sessions**, **About**. Alt+1 to Alt+6 open them.
+- Left: **Home**, **Recover**, **Manage storage**, **Erase** (simulation), **Sessions**, **Settings**, **About**. Alt+1 to Alt+7 open them.
 - Top: French or English. The colours follow your system's light or dark theme.
 
 ## Choose a source
 - **Open RAW image**: a sector-by-sector image file. No special permission.
-- **Show drives**: lists the disks with their bus, size and, on Windows, the health the system reports. A drive reported unhealthy should be imaged first. "Unavailable" means the system gave no verdict.
-- **Unlock physical drive**: asks for system permission for a small read-only assistant. It works with the installed application only.
+- **Connected drives** (home screen): each drive with its model, letters or mount points, capacity, free space, volume names and file systems, and a bar drawn to the scale of its partitions (gold is used space; hatched means the system cannot tell). The list is read at start, with **Refresh**, and when you come back to the window. **Find files** or **Examine** opens the drive; if the system refuses, the permission request appears by itself. A drive reported unhealthy should be imaged first.
+- **Permission**: reading a physical disk asks for system permission for a small read-only assistant. It works with the installed application only.
 
 Read the diagnosis: readable, incompatible, corrupted, encrypted, failing or not detected.
 

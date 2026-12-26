@@ -318,6 +318,17 @@ impl Store {
             .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
     }
+    /// Results per lower-case type: `(type, files, bytes)`, most frequent first.
+    pub fn summary(&self, id: i64) -> Result<Vec<(String, u64, u64)>> {
+        let mut q = self
+            .0
+            .prepare("SELECT lower(ext),count(*),sum(size) FROM candidates WHERE job_id=? GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 40")
+            .map_err(db)?;
+        let rows = q
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map_err(db)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
     /// Folders holding results, as `a/b/` prefixes with their parents, sorted.
     pub fn folders(&self, id: i64) -> Result<Vec<String>> {
         let mut q = self

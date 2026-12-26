@@ -1,4 +1,4 @@
-# Completion report · 0.2.0 · 26 December 2026
+# Completion report · 0.3.0 · 26 December 2026
 
 Details and counts: [QA_REPORT.md](QA_REPORT.md). Plan with check boxes: [PLAN_V0.2.md](PLAN_V0.2.md).
 
@@ -10,6 +10,8 @@ Details and counts: [QA_REPORT.md](QA_REPORT.md). Plan with check boxes: [PLAN_V
 - Windows installer and `.deb`: compiled and install-tested on clean CI runners.
 
 ## 2. Implemented but not fully validated
+- 0.3.0 interface and drive list (checked on one Windows PC with real drives; Linux drive details compiled, not seen on a desktop).
+- Asking permission when a drive is refused (tested with a fixture; the real UAC prompt needs a person).
 - Free-space-only scan (checked on FAT32, exFAT, NTFS and two EXT4 images: no live file in the free ranges), folder filter, RAR 4.
 - Linux keep awake; Linux device formatting and overwrite (CI loop device only).
 - UAC / polkit unlock of a physical drive (no interactive test).

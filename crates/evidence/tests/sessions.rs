@@ -94,3 +94,17 @@ fn free_space_only_reads_an_unknown_medium_entirely() {
     assert_eq!(store.jobs().unwrap()[0].count, 3);
     assert!(store.folders(id).unwrap().is_empty());
 }
+
+#[test]
+fn summary_counts_results_by_type() {
+    let dir = tempfile::tempdir().unwrap();
+    let disk = fixture();
+    let mut store = Store::open(&dir.path().join("sessions.db")).unwrap();
+    let id = store.create(&disk, "k", "deep").unwrap();
+    store
+        .run(id, &disk, "k", &AtomicU8::new(0), |_, _| {})
+        .unwrap();
+    let summary = store.summary(id).unwrap();
+    assert_eq!(summary.len(), 1);
+    assert_eq!((summary[0].0.as_str(), summary[0].1), ("pdf", 3));
+}

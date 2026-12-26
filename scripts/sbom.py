@@ -45,7 +45,7 @@ def main():
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
         "version": 1,
-        "metadata": {"component": {"type": "application", "name": "monthe-recovery", "version": "0.2.0"}},
+        "metadata": {"component": {"type": "application", "name": "monthe-recovery", "version": "0.3.0"}},
         "components": [found[key] for key in sorted(found)],
     }
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
