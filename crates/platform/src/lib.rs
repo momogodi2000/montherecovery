@@ -151,7 +151,9 @@ pub struct PartitionInfo {
 mod volumes;
 pub use volumes::{disk_details, volume_details, DiskDetail, VolumeDetail};
 mod hotplug;
+mod smart;
 pub use hotplug::watch_drives;
+pub use smart::{smart, Smart, Status};
 
 #[cfg(windows)]
 mod windows_inventory;

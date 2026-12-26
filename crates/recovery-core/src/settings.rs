@@ -39,6 +39,8 @@ pub struct Settings {
     pub simulation_effacement: bool,
     /// Version of the first-run guide already completed; 0 means never.
     pub onboarding_version: u32,
+    /// Keep the computer awake during scans, images and exports.
+    pub eviter_veille: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +54,7 @@ impl Default for Settings {
             conserver_journaux_jours: 30,
             simulation_effacement: true,
             onboarding_version: 0,
+            eviter_veille: true,
         }
     }
 }

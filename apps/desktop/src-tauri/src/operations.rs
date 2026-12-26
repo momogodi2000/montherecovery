@@ -105,7 +105,7 @@ impl Desktop {
         let mut last = None;
         let mut report = vec![];
         let mut sums = vec![];
-        let _awake = monthe_platform::Awake::new();
+        let _awake = crate::keep_awake(self.settings()?.eviter_veille);
         let (count, mut done) = (files.len(), 0u64);
         for file in files {
             progress(app, &mut last, done, total);
@@ -172,6 +172,7 @@ impl Desktop {
         self.cancel.store(false, Ordering::Relaxed);
         let mut last = None;
         let total = input.reader().len();
+        let _awake = crate::keep_awake(self.settings()?.eviter_veille);
         let report = image::create_with(&input, &dir, resume, &mut |offset| {
             progress(app, &mut last, offset, total);
             if self.cancelled() {

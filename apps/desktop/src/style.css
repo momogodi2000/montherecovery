@@ -624,6 +624,9 @@ dd {
 .problem summary {
   font-weight: 400;
 }
+.smart {
+  margin-top: 0.8rem;
+}
 /* Results: filters, files, details. */
 main:has(.panes) fieldset {
   max-width: none;

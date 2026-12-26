@@ -194,7 +194,7 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 | A2 | A0 | explorer/, style, evidence | fait (26/12/2026) : trois panneaux, liste virtualisée, filtre « supprimés » | voir `git log apps/desktop/src/explorer` | filtre « trouvés par signature » (chaque analyse est d'un seul mode), export depuis le menu contextuel, Linux réel |
 | A3 | A2 | platform, main.rs, Drives | fait (26/12/2026) : série, média, table, non alloué, détection à chaud, retrait = analyse interrompue et reprenable | voir `git log crates/platform` | branchement/retrait physique réel, Linux réel (netlink compilé seulement) |
 | A4 | A3 | errors.rs, main.rs, ErrorPanel | fait (26/12/2026) : cause, opération, accès, solution, réessayer, code système | voir `git log apps/desktop/src/ErrorPanel.tsx` | fenêtre UAC réelle refusée, polkit réel, volume chiffré (aucun code dédié) |
-| A5 | A3 | platform, reader, main.rs | à faire | | |
+| A5 | A3 | platform, reader, main.rs | fait (26/12/2026) : SMART/NVMe en lecture seule à la demande, réglage anti-veille | voir `git log crates/platform/src/smart.rs` | aucune lecture sur matériel réel (demande une élévation), requête WMI des compteurs, ioctl Linux (compilés seulement) ; pas d'indicateur visuel de veille pendant l'opération ; CI loop non vérifiée pour « non fourni » |
 | A6 | A4 | privileged-helper, channel, installer, CI | à faire | | |
 | A7 | A2–A6 | docs | à faire | | |
 | B1 | A7 | partition, diagnose | à faire | | |

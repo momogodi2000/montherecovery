@@ -7,6 +7,7 @@ import {
   Usb,
 } from "lucide-react";
 import type { Disk, Volume } from "./api";
+import { Health } from "./Health";
 
 type T = (fr: string, en: string) => string;
 
@@ -198,6 +199,7 @@ export function Drives({
                         </div>
                       ))}
                     </dl>
+                    <Health disk={d.id} t={t} />
                   </details>
                   {bad && (
                     <p className="alert" role="alert">

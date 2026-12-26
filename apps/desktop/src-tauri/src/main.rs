@@ -142,6 +142,9 @@ enum Command {
     DiskHealth {
         disk: String,
     },
+    Smart {
+        disk: String,
+    },
     SupportBundle,
     Image {
         source_id: u64,
@@ -241,6 +244,22 @@ impl Desktop {
         let name = device_name(&id);
         self.select(format!("disk:{id}"), name)
     }
+    /// Counters only the elevated reader may ask for; this shows the permission window.
+    fn smart(&self, id: String) -> Result<Value> {
+        let expected = inventory::list()
+            .map_err(|_| "DEVICE_GONE")?
+            .into_iter()
+            .find(|d| d.id == id)
+            .ok_or("DEVICE_GONE")?;
+        let channel = monthe_platform::channel::launch_reader().map_err(|e| {
+            NATIVE.set(e.raw_os_error());
+            launch_code(&e)
+        })?;
+        let report = monthe_reader::client::Client::new(channel)
+            .health(&expected)
+            .map_err(|_| "READER_UNAVAILABLE")?;
+        Ok(json!(report))
+    }
     fn log(&self, code: &str, subject: Option<&str>) {
         // The journal must never make an operation fail.
         let _ = self.journal.record(code, subject);
@@ -316,6 +335,7 @@ impl Desktop {
             return Err("IDENTITY_CHANGED");
         }
         let policy = self.settings()?.resource_mode;
+        let awake = self.settings()?.eviter_veille;
         let mut db = self.writes.try_lock().map_err(|_| "BUSY")?;
         let mut controls = self.controls.lock().map_err(|_| "BUSY")?;
         if !controls.is_empty() {
@@ -343,7 +363,7 @@ impl Desktop {
         let _ = app.emit("sessions-changed", id);
         self.log("SCAN_START", Some(&source.input));
         std::thread::spawn(move || {
-            let _awake = monthe_platform::Awake::new();
+            let _awake = keep_awake(awake);
             if policy == recovery_core::settings::ResourceMode::Eco
                 && !monthe_platform::lower_worker_priority()
             {
@@ -440,6 +460,7 @@ impl Desktop {
             } => self.export(&app, source_id, job_id, ids, keep_folders),
             Command::VerifyExport => self.verify_export(&app),
             Command::DiskHealth { disk } => Ok(json!(monthe_platform::health(&disk))),
+            Command::Smart { disk } => self.smart(disk),
             Command::SupportBundle => self.support_bundle(&app),
             Command::Image { source_id, resume } => self.image(&app, source_id, resume),
             Command::Cancel => {
@@ -506,6 +527,11 @@ fn launch_code(error: &std::io::Error) -> &'static str {
         _ if cfg!(windows) && error.raw_os_error() == Some(1223) => "ELEVATION_REFUSED",
         _ => "READER_UNAVAILABLE",
     }
+}
+
+/// Holds sleep off while the value lives, unless the user turned that off.
+pub(crate) fn keep_awake(wanted: bool) -> Option<monthe_platform::Awake> {
+    wanted.then(monthe_platform::Awake::new)
 }
 
 /// Every drive with what the system knows about its volumes.

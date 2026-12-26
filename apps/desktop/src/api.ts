@@ -38,6 +38,16 @@ export type Settings = {
   conserver_journaux_jours: number;
   simulation_effacement: boolean;
   onboarding_version: number;
+  eviter_veille?: boolean;
+};
+export type Smart = {
+  status: "no_anomaly" | "warning" | "critical" | "unavailable";
+  temperature_c: number | null;
+  used_percent: number | null;
+  power_on_hours: number | null;
+  media_errors: number | null;
+  reallocated_sectors: number | null;
+  pending_sectors: number | null;
 };
 export type ErasePlan = {
   method: string;

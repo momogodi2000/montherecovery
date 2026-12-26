@@ -49,6 +49,16 @@ impl<T: Read + Write> Client<T> {
             _ => Err(Error::Protocol),
         }
     }
+    pub fn health(&mut self, disk: &Disk) -> Result<monthe_platform::Smart> {
+        let args = Open {
+            id: disk.id.clone(),
+            expected: Identity::from(disk),
+        };
+        match self.call(Command::Health, args)? {
+            Answer::Health(report) => Ok(report),
+            _ => Err(Error::Protocol),
+        }
+    }
     pub fn open(mut self, disk: &Disk) -> Result<Remote<T>> {
         let expected = Identity::from(disk);
         let args = Open {

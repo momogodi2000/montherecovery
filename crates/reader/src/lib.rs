@@ -14,6 +14,7 @@ pub enum Command {
     Inventory,
     Open,
     Read,
+    Health,
     Close,
 }
 
@@ -61,13 +62,21 @@ pub enum Answer {
     Opened(Identity),
     Data(u32),
     Closed,
+    Health(monthe_platform::Smart),
 }
 pub trait Devices {
     fn list(&self) -> Result<Vec<Disk>>;
     fn open(&self, d: &Disk) -> Result<Box<dyn BlockSource>>;
+    /// Read-only counters; a device that says nothing is "unavailable".
+    fn health(&self, _d: &Disk) -> monthe_platform::Smart {
+        monthe_platform::Smart::default()
+    }
 }
 pub struct Local;
 impl Devices for Local {
+    fn health(&self, d: &Disk) -> monthe_platform::Smart {
+        monthe_platform::smart(&d.id)
+    }
     fn list(&self) -> Result<Vec<Disk>> {
         inventory::list().map_err(|_| Error::AccessDenied)
     }
@@ -142,6 +151,16 @@ impl<D: Devices> Session<D> {
                     return Err(Error::ReadError);
                 }
                 Ok((Answer::Data(len), data))
+            }
+            Command::Health => {
+                let req: Open = params(msg.params)?;
+                let all = self.devices.list()?;
+                let mut matches = all.iter().filter(|d| d.id == req.id);
+                let disk = matches.next().ok_or(Error::UnknownDevice)?;
+                if matches.next().is_some() || Identity::from(disk) != req.expected {
+                    return Err(Error::IdentityChanged);
+                }
+                Ok((Answer::Health(self.devices.health(disk)), vec![]))
             }
             Command::Close => {
                 let _: Empty = params(msg.params)?;

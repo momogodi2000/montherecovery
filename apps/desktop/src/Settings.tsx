@@ -91,6 +91,19 @@ export function SettingsPage({
             )}
           </label>
           <label>
+            <input
+              type="checkbox"
+              checked={settings.eviter_veille ?? true}
+              onChange={(e) =>
+                configure({ ...settings, eviter_veille: e.target.checked })
+              }
+            />
+            {t(
+              "Empêcher la mise en veille pendant les analyses, images et exports",
+              "Keep the computer awake during scans, images and exports",
+            )}
+          </label>
+          <label>
             {t("Conserver les journaux (jours)", "Keep logs (days)")}
             <input
               type="number"
