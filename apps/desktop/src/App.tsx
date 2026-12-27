@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import ImageMap, { type ImageResult } from "./ImageMap";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
@@ -70,6 +71,7 @@ function App() {
   // What the failed action was, so that it can be run again.
   const again = useRef<() => Promise<void>>(undefined);
   const [notice, notify] = useState("");
+  const [imaged, setImaged] = useState<ImageResult>();
   const [advance, move] = useState<Progress>();
   const [types, restrict] = useState<string[]>([]);
   const [health, setHealth] = useState<Record<string, string>>({});
@@ -355,10 +357,11 @@ function App() {
     await refresh();
   }
   async function image(resume: boolean) {
-    const result = await rpc<{ complete: boolean; sha256: string } | null>(
-      "image",
-      { source_id: source?.id, resume },
-    );
+    const result = await rpc<ImageResult | null>("image", {
+      source_id: source?.id,
+      resume,
+    });
+    setImaged(result ?? undefined);
     if (result)
       notify(
         (result.complete
@@ -615,6 +618,7 @@ function App() {
               en={en}
             />
           )}
+          {imaged && <ImageMap value={imaged} t={t} />}
           {notice && (
             <div className="note" role="status">
               {notice}

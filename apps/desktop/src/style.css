@@ -888,3 +888,40 @@ main:has(.panes) fieldset {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Read map of a disk image, to scale. */
+.readmap {
+  position: relative;
+  height: 24px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.readmap span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.readlegend {
+  list-style: none;
+  padding: 0;
+}
+.readlegend li::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+}
+.readmap .good,
+.readlegend .good::before {
+  background: #05488c;
+}
+.readmap .slow,
+.readlegend .slow::before {
+  background: #f89e14;
+}
+.readmap .unreadable,
+.readlegend .unreadable::before {
+  background: #b42318;
+}

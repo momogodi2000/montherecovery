@@ -56,7 +56,20 @@ fn bad_sector_gets_two_retries_and_incomplete_report() {
     let dir = tempfile::tempdir().unwrap();
     let src = BadSector(std::cell::Cell::new(0));
     let report = capture(&src, "disk", dir.path(), |_| Ok(())).unwrap();
-    assert_eq!(src.0.get(), 3);
+    // The whole chunk, then its 64 KiB block, then the sector twice.
+    assert_eq!(src.0.get(), 4);
+    assert_eq!(
+        report
+            .map
+            .iter()
+            .map(|z| (z.offset, z.bytes, z.state))
+            .collect::<Vec<_>>(),
+        vec![
+            (0, 8192, ZoneState::Good),
+            (8192, 512, ZoneState::Unreadable),
+            (8704, 32768 - 8704, ZoneState::Good),
+        ]
+    );
     assert!(!report.complete);
     assert_eq!(
         report.unreadable,
@@ -73,4 +86,25 @@ fn bad_sector_gets_two_retries_and_incomplete_report() {
         expected
     );
     assert_eq!(report.sha256, sha256(&MemSource(expected, 512)).unwrap());
+}
+
+#[test]
+fn a_resumed_image_does_not_read_bad_sectors_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = BadSector(std::cell::Cell::new(0));
+    // Stop after the second pass, before the image is published.
+    let mut calls = 0;
+    let stopped = capture(&src, "disk", dir.path(), |_| {
+        calls += 1;
+        if calls == 2 {
+            Err(invalid("cancel"))
+        } else {
+            Ok(())
+        }
+    });
+    assert!(stopped.is_err());
+    let before = src.0.get();
+    let report = capture(&src, "disk", dir.path(), |_| Ok(())).unwrap();
+    assert_eq!(src.0.get(), before);
+    assert_eq!(report.unreadable.len(), 1);
 }

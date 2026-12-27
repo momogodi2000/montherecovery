@@ -198,7 +198,7 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 | A6 | A4 | privileged-helper, channel, installer, CI | fait (26/12/2026) : `monthe-formatter`, refus, double confirmation, essai VHD en CI ; résultat CI à vérifier | voir `git log crates/privileged-helper/src/removable.rs` | aucune vraie clé, UAC/polkit réel, Linux de bout en bout (seul `mkfs` sur loop) ; CGU/EULA non revues par un juriste |
 | A7 | A2–A6 | docs | fait (26/12/2026) : matrice, CHANGELOG, rapports, captures, PDF ; `.deb` toujours absent (A1) | voir `git log CHANGELOG.md` | AUDIT et THREAT_MODEL seulement complétés, pas réécrits |
 | B1 | A7 | partition, diagnose | fait (26/12/2026) : `partition::lost`, recherche à 63 secteurs et chaque Mio, sans écriture | voir `git log crates/partition/src/lost.rs` | secteur par secteur non proposé ; GPT de secours déjà lue avant ; diagnostic limité aux 2 premiers Gio ; aucun essai sur disque réel |
-| B2 | A7 | image.rs, UI | à faire | | |
+| B2 | A7 | image.rs, UI | fait (27/12/2026) : seconde passe par blocs puis secteurs, résultat persisté, carte lu/lent/illisible | voir `git log crates/recovery-core/src/image.rs` | la carte n’apparaît qu’à la fin ; aucun disque abîmé réel |
 | B3 | B2 | recovery-core | à faire | | |
 | B4 | A7 | carving (parallélisable avec B1, B2) | à faire | | |
 | B5 | A2 | evidence, explorer | à faire | | |
