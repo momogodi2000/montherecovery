@@ -1,6 +1,6 @@
 [package]
 name = "monthe-recovery"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 # The helpers in src/bin are shipped next to the application.

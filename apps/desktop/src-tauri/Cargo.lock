@@ -141,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "block-io"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "monthe-platform",
  "serde",
@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "carving"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
  "crc32fast",
@@ -788,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "evidence"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "recovery-core",
  "rusqlite",
@@ -900,7 +900,7 @@ dependencies = [
 
 [[package]]
 name = "fs-exfat"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
  "fs-fat",
@@ -908,21 +908,21 @@ dependencies = [
 
 [[package]]
 name = "fs-ext"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
 ]
 
 [[package]]
 name = "fs-fat"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
 ]
 
 [[package]]
 name = "fs-ntfs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
 ]
@@ -1894,7 +1894,7 @@ dependencies = [
 
 [[package]]
 name = "monthe-ipc"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1902,7 +1902,7 @@ dependencies = [
 
 [[package]]
 name = "monthe-platform"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libc",
  "serde",
@@ -1913,7 +1913,7 @@ dependencies = [
 
 [[package]]
 name = "monthe-preview"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "monthe-platform",
@@ -1923,7 +1923,7 @@ dependencies = [
 
 [[package]]
 name = "monthe-reader"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
  "monthe-ipc",
@@ -1934,7 +1934,7 @@ dependencies = [
 
 [[package]]
 name = "monthe-recovery"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
  "evidence",
@@ -2334,7 +2334,7 @@ dependencies = [
 
 [[package]]
 name = "partition"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
 ]
@@ -2459,7 +2459,7 @@ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
 
 [[package]]
 name = "privileged-helper"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
  "libc",
@@ -2534,7 +2534,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "recovery-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block-io",
  "carving",
@@ -2730,7 +2730,7 @@ dependencies = [
 
 [[package]]
 name = "sanitize"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
 ]
@@ -3046,7 +3046,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "storage-manager"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "recovery-core",
  "serde",

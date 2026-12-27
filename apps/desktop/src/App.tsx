@@ -584,7 +584,7 @@ function App() {
         <small>
           Monthe Recovery
           <br />
-          {t("Version 0.3.0, préversion", "Version 0.3.0, pre-release")}
+          {t("Version 0.4.0, préversion", "Version 0.4.0, pre-release")}
         </small>
       </nav>
       <main aria-busy={busy}>

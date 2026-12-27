@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (unreleased, pre-release)
+
+### Added
+- Search for volumes that no partition table lists (read only).
+- Disk images: two-pass handling of bad areas, kept across resume, with a read map.
+- Carving: WebP, TIFF, GZIP, PPTX, MP3 (with an ID3 tag), MOV, MKV/WebM, ELF, PE, and your own signatures in `signatures.toml`.
+- Observed facts per file (pieces, space taken by another file, TRIM), without any score.
+- Export and import of a session as a checked file.
+
+### Not included
+- Cloning or restoring to a physical drive, FLAC, real secure erasure.
+
 ## 0.3.0 (unreleased, pre-release)
 
 ### Added
