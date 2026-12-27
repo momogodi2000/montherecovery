@@ -37,3 +37,11 @@ See [PERFORMANCE.md](../technical/PERFORMANCE.md): measured after WP2, not remea
 - CI "Quality" #23 to #26 succeeded (explorer, drives, errors, health). Check the run for the formatting commit: it formats a new VHD.
 - On one Windows PC: real application captures of the explorer and of the format section (drive list masked); drive facts read live; installer built.
 - Not done: formatting a physical key, reading SMART from hardware, accepting a UAC or polkit prompt, plugging or unplugging during a scan, any Linux desktop run, installing this build.
+
+## 0.4.0 (2026-12-27)
+
+- Automated on this PC (Windows 11, Rust 1.101.0): 131 workspace, feature and desktop tests, layout test.
+- CI "Quality" #31 to #33 failed at `clippy` on runners whose Rust version was not pinned; the toolchain is now pinned in `rust-toolchain.toml`. Check the run of the latest commit.
+- CI #27 to #30 succeeded, including formatting of a new VHD and of a loop device.
+- Captures of the real application retaken (drive list masked); manuals rebuilt in French and English.
+- Not done: any physical drive, any Linux desktop session, installing 0.4.0, performance measurements.
