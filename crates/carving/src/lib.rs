@@ -112,8 +112,10 @@ fn jpeg(src: &dyn BlockSource, start: u64) -> Result<(u64, Confidence), BlockErr
 
 mod archive;
 mod containers;
+pub mod custom;
 mod document;
 mod media;
+mod more;
 
 /// Process each signature start in precisely one window, including boundary hits.
 /// The consumer may persist candidates in batches instead of keeping the whole scan.
@@ -136,8 +138,32 @@ pub fn scan_from(
 }
 
 /// The families a scan can be limited to. An empty selection means all of them.
-pub const TYPES: [&str; 10] = [
-    "png", "jpg", "pdf", "zip", "gif", "mp4", "riff", "sqlite", "7z", "rar",
+pub const TYPES: [&str; 17] = [
+    "png", "jpg", "pdf", "zip", "gif", "mp4", "riff", "sqlite", "7z", "rar", "gzip", "tiff", "mp3",
+    "mkv", "elf", "exe", "custom",
+];
+
+/// (signature, family). Order matters: the index selects the validator.
+const SIGNATURES: [(&[u8], &str); 19] = [
+    (PNG, "png"),
+    (JPG, "jpg"),
+    (b"%PDF-", "pdf"),
+    (b"PK\x05\x06", "zip"),
+    (b"GIF87a", "gif"),
+    (b"GIF89a", "gif"),
+    (b"ftyp", "mp4"),
+    (b"RIFF", "riff"),
+    (SQLITE, "sqlite"),
+    (b"7z\xbc\xaf\x27\x1c", "7z"),
+    (b"Rar!\x1a\x07\x01\x00", "rar"),
+    (b"Rar!\x1a\x07\x00", "rar"),
+    (b"\x1f\x8b\x08", "gzip"),
+    (b"II*\x00", "tiff"),
+    (b"MM\x00*", "tiff"),
+    (b"ID3", "mp3"),
+    (b"\x1a\x45\xdf\xa3", "mkv"),
+    (b"\x7fELF", "elf"),
+    (b"MZ", "exe"),
 ];
 
 /// Like [`scan_from`], but signatures of unselected families are not even searched.
@@ -167,29 +193,22 @@ pub fn scan_within(
         return Err(BlockError::Invalid("checkpoint bounds"));
     }
     // One byte less than the longest signature, so none is split between windows.
-    let overlap = SQLITE.len() - 1;
+    let overlap = SQLITE.len().max(custom::MAX_HEADER) - 1;
     if window <= overlap || window > 16 * 1024 * 1024 {
         return Err(BlockError::Invalid("scan window"));
     }
-    let patterns = [
-        PNG,
-        JPG,
-        b"%PDF-",
-        b"PK\x05\x06",
-        b"GIF87a",
-        b"GIF89a",
-        b"ftyp",
-        b"RIFF",
-        SQLITE,
-        b"7z\xbc\xaf\x27\x1c",
-        b"Rar!\x1a\x07\x01\x00",
-        b"Rar!\x1a\x07\x00",
-    ]
-    .map(memchr::memmem::Finder::new);
-    let family = [
-        "png", "jpg", "pdf", "zip", "gif", "gif", "mp4", "riff", "sqlite", "7z", "rar", "rar",
-    ];
-    let wanted = family.map(|f| types.is_empty() || types.iter().any(|t| t == f));
+    let custom: &[custom::Signature] = custom::installed();
+    let all = SIGNATURES
+        .iter()
+        .copied()
+        .chain(custom.iter().map(|c| (c.header.as_slice(), "custom")));
+    let patterns: Vec<_> = all
+        .clone()
+        .map(|(needle, _)| memchr::memmem::Finder::new(needle))
+        .collect();
+    let wanted: Vec<bool> = all
+        .map(|(_, f)| types.is_empty() || types.iter().any(|t| t == f))
+        .collect();
     let mut pos = start;
     let mut buf = vec![0; window];
     let mut markers = document::Markers::default();
@@ -210,8 +229,11 @@ pub fn scan_within(
         // Merge one match per signature. SIMD search handles sparse windows and
         // advancing by a single byte retains overlapping JPEG markers.
         let data = if skip { &[][..] } else { &buf[..n] };
-        let mut hits: [Option<usize>; 12] =
-            std::array::from_fn(|i| wanted[i].then(|| patterns[i].find(data)).flatten());
+        let mut hits: Vec<Option<usize>> = patterns
+            .iter()
+            .zip(&wanted)
+            .map(|(p, wanted)| wanted.then(|| p.find(data)).flatten())
+            .collect();
         while let Some((kind, at)) = hits
             .iter()
             .enumerate()
@@ -241,10 +263,12 @@ pub fn scan_within(
                         continue;
                     };
                     if let Some((len, confidence)) = media::mp4(src, start)? {
+                        let mut brand = [0; 4];
+                        src.read_at(start + 8, &mut brand)?;
                         emit(Candidate {
                             offset: start,
                             len,
-                            ext: "mp4",
+                            ext: if &brand == b"qt  " { "mov" } else { "mp4" },
                             confidence,
                         })?
                     }
@@ -278,10 +302,40 @@ pub fn scan_within(
                     }
                     continue;
                 }
-                _ => {
+                3 => {
                     if let Some(entry) = archive::end_record(src, offset)? {
                         emit(entry)?
                     }
+                    continue;
+                }
+                12..=18 => {
+                    let found = match kind {
+                        12 => more::gzip(src, offset)?,
+                        13 | 14 => more::tiff(src, offset)?,
+                        15 => more::mp3(src, offset)?,
+                        16 => more::mkv(src, offset)?,
+                        17 => more::elf(src, offset)?,
+                        _ => more::pe(src, offset)?,
+                    };
+                    if let Some((ext, len, confidence)) = found {
+                        emit(Candidate {
+                            offset,
+                            len,
+                            ext,
+                            confidence,
+                        })?
+                    }
+                    continue;
+                }
+                _ => {
+                    let signature = &custom[kind - SIGNATURES.len()];
+                    let (len, confidence) = signature.measure(src, offset)?;
+                    emit(Candidate {
+                        offset,
+                        len,
+                        ext: signature.ext,
+                        confidence,
+                    })?;
                     continue;
                 }
             };

@@ -750,6 +750,19 @@ fn main() {
                 )
             };
             std::fs::create_dir_all(&config_dir)?;
+            // Extra signatures, when the user wrote a valid file next to the settings.
+            let extra = config_dir.join("signatures.toml");
+            if extra
+                .metadata()
+                .is_ok_and(|m| m.is_file() && m.len() <= 16 << 10)
+            {
+                if let Some(list) = std::fs::read_to_string(&extra)
+                    .ok()
+                    .and_then(|text| recovery_core::carve::custom::parse(&text).ok())
+                {
+                    recovery_core::carve::custom::install(list);
+                }
+            }
             let config = config_dir.join("config.toml");
             // A damaged settings file falls back to the safe defaults.
             let settings = Settings::load(&config).unwrap_or_default();

@@ -24,7 +24,7 @@ fn sized(src: &dyn BlockSource, start: u64, len: u64) -> (u64, Confidence) {
     }
 }
 
-/// WAVE or AVI: the chunk list must fill the declared size and hold the mandatory chunk.
+/// WAVE, AVI or WebP: the chunk list must fill the declared size and hold the mandatory chunk.
 pub(crate) fn riff(
     src: &dyn BlockSource,
     start: u64,
@@ -35,6 +35,7 @@ pub(crate) fn riff(
     let (ext, required): (_, &[u8]) = match &head[8..12] {
         b"WAVE" => ("wav", b"data"),
         b"AVI " => ("avi", b"LIST"),
+        b"WEBP" => ("webp", b"VP8"),
         _ => return Ok(None),
     };
     let (len, mut confidence) = sized(src, start, 8 + u64::from(le32(&head, 4)));
@@ -50,7 +51,7 @@ pub(crate) fn riff(
         if !chunk[..4].iter().all(|b| (0x20..0x7f).contains(b)) {
             break;
         }
-        seen |= &chunk[..4] == required;
+        seen |= chunk[..4].starts_with(required);
         let n = u64::from(le32(&chunk, 4));
         pos += 8 + n + (n & 1);
     }

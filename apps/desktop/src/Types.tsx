@@ -5,13 +5,20 @@ export const FAMILIES: [string, string][] = [
   ["png", "PNG"],
   ["jpg", "JPEG"],
   ["pdf", "PDF"],
-  ["zip", "ZIP · DOCX · XLSX"],
+  ["zip", "ZIP · DOCX · XLSX · PPTX"],
   ["gif", "GIF"],
   ["mp4", "MP4"],
-  ["riff", "WAV · AVI"],
+  ["riff", "WAV · AVI · WebP"],
   ["sqlite", "SQLite"],
   ["7z", "7z"],
   ["rar", "RAR 4 · 5"],
+  ["gzip", "GZIP"],
+  ["tiff", "TIFF"],
+  ["mp3", "MP3"],
+  ["mkv", "MKV · WebM"],
+  ["elf", "ELF"],
+  ["exe", "EXE · DLL"],
+  ["custom", "signatures.toml"],
 ];
 
 /** Limit a deep scan to some families: faster, and fewer false positives. */

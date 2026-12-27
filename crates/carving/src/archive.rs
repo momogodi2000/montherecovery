@@ -34,6 +34,8 @@ fn kind(names: &HashSet<String>) -> &'static str {
     let office = names.contains("[content_types].xml");
     if office && names.contains("word/document.xml") {
         "docx"
+    } else if office && names.contains("ppt/presentation.xml") {
+        "pptx"
     } else if office && names.contains("xl/workbook.xml") {
         "xlsx"
     } else {
