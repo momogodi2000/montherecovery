@@ -8,12 +8,21 @@ Not signed, not validated on real hardware. Try it on images and working copies 
 - Mechanical noise or repeated errors: stop and send the drive to a laboratory.
 - Overwritten data, or data discarded by TRIM on an SSD, is usually lost.
 
+## Five-step start
+1. Stop using the drive that lost files.
+2. Open **Monthe Recovery**, then **Recover**.
+3. Choose the drive (or an image) and read the diagnosis.
+4. Run the **quick scan**; if files are missing, the **deep scan**.
+5. Tick the files and export them to **another** disk.
+
 ## Installation and first launch
 See the [Windows](installation/windows.en.md) or [Linux](installation/linux.en.md) guide. At first launch a ten-step guide presents the precautions, the permissions, the limits and a few settings. It does not touch any storage. It is shown once; the manual and legal documents stay under **About**.
 
 ## The interface
 - Left: **Home**, **Recover**, **Manage storage**, **Erase** (simulation), **Sessions**, **Settings**, **About**. Alt+1 to Alt+7 open them.
 - Top: French or English. The colours follow your system's light or dark theme.
+
+On Windows, run `Monthe-Recovery-0.4.0-windows-x64-setup.exe`. On Debian or Ubuntu, install the package with `sudo apt install "./Monthe Recovery_0.4.0_amd64.deb"`. The AppImage runs without installation after `chmod +x`, but it can neither read a physical disk nor format: that needs the installed package.
 
 ## Choose a source
 - **Open RAW image**: a sector-by-sector image file. No special permission.
@@ -22,14 +31,31 @@ See the [Windows](installation/windows.en.md) or [Linux](installation/linux.en.m
 
 Read the diagnosis: readable, incompatible, corrupted, encrypted, failing or not detected.
 
+- **Drive details**: serial number, type (HDD, SSD, NVMe), partition table, unallocated space. A fact the system does not give is shown as such. Detailed health is read on demand, with permission.
+- Plugging or removing a drive refreshes the list. If the drive of a scan is removed, the results already found are kept and the scan can be resumed.
+- **Lost partition table**: the application then looks for FAT32, exFAT, NTFS and EXT4 volumes at the usual positions and reads them without writing anything.
+
 ## Scan
 - **Quick scan** reads the file system (FAT32, exFAT, NTFS, EXT4): names and dates are kept.
-- **Deep scan** searches file signatures: PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4, WAV/AVI, SQLite, 7z, RAR 4 and 5. Names are lost and files over 64 MiB are cut. Choose only the types you need to go faster.
+- **Deep scan** searches file signatures: PNG, JPEG, PDF, ZIP/DOCX/XLSX, GIF, MP4/MOV, WAV/AVI/WebP, SQLite, 7z, RAR 4 and 5, PPTX, GZIP, TIFF, MP3 (with an ID3 tag), MKV/WebM, ELF and EXE/DLL programs. Names are lost and files over 64 MiB are cut. Choose only the types you need to go faster.
 - **Free space only** (in the deep-scan types) skips files that still exist, on FAT32, exFAT, NTFS and EXT4. A volume whose allocation map cannot be read is scanned entirely.
 - A scan can be paused, cancelled and resumed with the same source. Settings offer three resource modes: **Eco** (default, lower priority), **Normal** and **Fast** (larger previews).
 
+### Your own signatures
+Create `signatures.toml` next to the settings file (`%LOCALAPPDATA%\MontheRecovery` on Windows), then restart the application. At most 32 signatures, headers of 4 to 16 bytes; a file with one mistake is ignored entirely.
+
+```
+[[signature]]
+ext = "abc"
+header = "41 42 43 44"
+footer = "5a 5a"
+max_size = 1048576
+```
+
 ## Choose and preview
 Search by name; filter by status, type and, after a quick scan, folder; sort by name, size or date; **Select all** takes up to 500 results. The space needed is shown. **Preview** shows text, hexadecimal or a small thumbnail; nothing is executed.
+
+The explorer has three resizable panes (mouse or keyboard): folders and types on the left, the file list in the middle, preview and details on the right. Ctrl or Shift selects several files; the **deleted** filter shows only erased files. The **Observed** line states facts (file in several pieces, space taken by another file, possible TRIM on an SSD): it is not a chance of success.
 
 | Status | Meaning |
 |---|---|
@@ -46,7 +72,7 @@ Search by name; filter by status, type and, after a quick scan, folder; sort by 
 "Verified copy" means the copy matches what was read, not that the original file is intact.
 
 ## Disk images
-**Manage storage**: choose an empty folder on another disk with about twice the source capacity free. `report.json` gives coverage and SHA-256. After an interruption, resume in the same folder. `incomplete.raw` means unreadable areas were filled with zeros.
+**Manage storage**: choose an empty folder on another disk with about twice the source capacity free. `report.json` gives coverage and SHA-256. After an interruption, resume in the same folder. `incomplete.raw` means unreadable areas were filled with zeros. At the end a **read map** shows what was read normally, slowly or not at all. With a drive in poor health, make the image first and work on it: open it with **Open RAW image**.
 
 ## Migrate a drive
 1. **Manage storage**, open the source, choose the target format, then a backup folder on another disk.
@@ -64,7 +90,7 @@ In **Manage storage**, choose the USB key, USB disk or SD card, the file system 
 Only **simulations** are offered: no byte is changed. Do not rely on this application before giving a drive away.
 
 ## Sessions, reports and history
-Reopen a session and select the same source to continue. After a scan, enter the operator name and save a JSON, CSV or PDF report. A local report is not a certificate. History contains file names; you can export or delete it. See the [privacy policy](legal/privacy.en.md).
+Reopen a session and select the same source to continue. Under **Sessions** you can save a session to a file and import it on another computer; it resumes only with the same medium, and the file contains the names of the files found. After a scan, enter the operator name and save a JSON, CSV or PDF report. A local report is not a certificate. History contains file names; you can export or delete it. See the [privacy policy](legal/privacy.en.md).
 
 ## Troubleshooting and questions
 | Problem or code | What to do |
@@ -79,6 +105,12 @@ Reopen a session and select the same source to continue. After a scan, enter the
 | `UNSUPPORTED_FEATURE` | try the deep scan |
 
 **Can it recover everything?** No. **Does it send my data?** No. **Can it erase my disk securely?** Not in this version. **Where are my files?** In the folder you chose at export.
+
+## Settings
+Language, theme, resource mode, keeping the computer awake during long operations, masking paths in reports.
+
+## Limits of this version
+No real secure erasure, no cloning or restoring to a physical disk, no RAID, macOS or phones, no FLAC recovery. Nothing has been validated on real hardware and the packages are not signed.
 
 ## Command line
 `monthe --help` shows the syntax. `--json` gives structured output. Exit code 0: done; 1: error; 2: wrong usage.

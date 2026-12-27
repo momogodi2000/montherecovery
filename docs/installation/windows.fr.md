@@ -7,7 +7,7 @@ Windows 10 version 1809 ou ultérieure, 64 bits (x64) ; composant Microsoft Edge
 Le paquet est `Monthe-Recovery-<version>-windows-x64-setup.exe`, produit par la CI du dépôt (artefact `monthe-recovery-windows-x64`) ou par `python scripts/build_installer.py`. Comparez son empreinte avec `SHA256SUMS` :
 
 ```powershell
-Get-FileHash .\Monthe-Recovery-0.3.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Monthe-Recovery-0.4.0-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 Il n’est **pas signé** : SmartScreen signale un éditeur inconnu. Ne continuez que si l’empreinte correspond.

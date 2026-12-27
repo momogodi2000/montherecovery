@@ -84,6 +84,15 @@ try {
   await picked;
   await button("Analyse rapide").waitFor();
   await both("04-source");
+  const types = page.getByText("Types recherchés par l’analyse profonde");
+  await types.click();
+  await shot("fr", "13-types");
+  await types.click();
+  await button("English").click();
+  await page.getByText("Deep scan file types").click();
+  await shot("en", "13-types");
+  await page.getByText("Deep scan file types").click();
+  await button("Français").click();
 
   await button("Analyse rapide").click();
   await page.getByText("workshop.png").waitFor();
@@ -102,6 +111,17 @@ try {
   ]) {
     await button(fr).click();
     await both(name);
+    if (name === "07-manage") {
+      await page.getByText("Formater un support amovible").click();
+      await shot("fr", "14-format");
+      await button("English").click();
+      const title = page.getByText("Format a removable drive");
+      // The section stays open across the language switch, or is opened again.
+      if (!(await page.getByLabel("Drive to format").isVisible()))
+        await title.click();
+      await shot("en", "14-format");
+      await button("Français").click();
+    }
   }
   await button("Accueil").click();
   await page.emulateMedia({ colorScheme: "dark" });

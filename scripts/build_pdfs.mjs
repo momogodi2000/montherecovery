@@ -105,7 +105,7 @@ const words = {
     "Version",
     "Date",
     "Modification",
-    "Première édition en PDF",
+    "Édition de cette version",
     "Publié par",
     "Figure",
   ],
@@ -115,7 +115,7 @@ const words = {
     "Version",
     "Date",
     "Change",
-    "First PDF edition",
+    "Edition of this version",
     "Published by",
     "Figure",
   ],
@@ -149,6 +149,13 @@ const books = [
           : "Chosen source and diagnosis",
       ],
       [
+        l === "fr" ? "Analyser" : "Scan",
+        shot(l, "13-types"),
+        l === "fr"
+          ? "Types recherchés par l’analyse profonde"
+          : "Deep scan file types",
+      ],
+      [
         l === "fr" ? "Choisir et prévisualiser" : "Choose and preview",
         shot(l, "05-results"),
         l === "fr" ? "Résultats d’une analyse rapide" : "Quick scan results",
@@ -159,9 +166,29 @@ const books = [
         l === "fr" ? "Aperçu et export" : "Preview and export",
       ],
       [
+        l === "fr" ? "Images disque" : "Disk images",
+        shot(l, "07-manage"),
+        l === "fr" ? "Gérer un support" : "Manage storage",
+      ],
+      [
+        l === "fr" ? "Formater un support" : "Formatting a removable",
+        shot(l, "14-format"),
+        l === "fr" ? "Formater un support amovible" : "Format a removable drive",
+      ],
+      [
+        l === "fr" ? "Effacement" : "Erasure",
+        shot(l, "08-erase"),
+        l === "fr" ? "Simulation d’effacement" : "Erasure simulation",
+      ],
+      [
+        l === "fr" ? "Réglages</h2>" : "Settings</h2>",
+        shot(l, "12-settings"),
+        l === "fr" ? "Réglages" : "Settings",
+      ],
+      [
         l === "fr" ? "Sessions, rapports" : "Sessions, reports",
         shot(l, "09-sessions"),
-        l === "fr" ? "Sessions et réglages" : "Sessions and settings",
+        l === "fr" ? "Sessions" : "Sessions",
       ],
     ],
   ],
