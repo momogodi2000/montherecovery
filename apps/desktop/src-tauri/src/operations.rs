@@ -212,6 +212,33 @@ impl Desktop {
         save(app, "monthe-history.json", &bytes)
     }
 
+    pub fn export_session(&self, app: &AppHandle, job_id: i64) -> Result<Value> {
+        let bytes = self
+            .reads
+            .lock()
+            .map_err(|_| "BUSY")?
+            .export_session(job_id)?;
+        save(app, &format!("monthe-session-{job_id}.monthe.json"), &bytes)
+    }
+
+    pub fn import_session(&self, app: &AppHandle) -> Result<Value> {
+        let Some(file) = app.dialog().file().blocking_pick_file() else {
+            return Ok(Value::Null);
+        };
+        let path = file.into_path().map_err(|_| "INVALID_PATH")?;
+        let meta = path.symlink_metadata().map_err(|_| "IO_ERROR")?;
+        if !meta.is_file() || meta.len() > 64 << 20 {
+            return Err("BAD_REQUEST");
+        }
+        let data = std::fs::read(path).map_err(|_| "IO_ERROR")?;
+        let id = self
+            .writes
+            .try_lock()
+            .map_err(|_| "BUSY")?
+            .import_session(&data)?;
+        Ok(json!(id))
+    }
+
     /// MIG-01: list every problem before anything is copied.
     pub fn migration_plan(
         &self,

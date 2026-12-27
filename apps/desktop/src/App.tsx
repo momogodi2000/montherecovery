@@ -28,6 +28,7 @@ import {
   FileSearch,
   FolderOpen,
   HardDrive,
+  Download,
   History,
   House,
   Info,
@@ -470,6 +471,19 @@ function App() {
               </span>
             </button>
             <span>{states[j.state]}</span>
+            {all && (
+              <button
+                disabled={j.state === "running" || j.state === "created"}
+                aria-label={
+                  t("Enregistrer la session", "Save session") + " " + j.id
+                }
+                onClick={() =>
+                  task(() => rpc("export_session", { job_id: j.id }))
+                }
+              >
+                <Download />
+              </button>
+            )}
             {all && (
               <button
                 disabled={j.state === "running"}

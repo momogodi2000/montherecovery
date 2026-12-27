@@ -25,6 +25,24 @@ export function Inspector({
 }) {
   const [preview, show] = useState<Preview>();
   const [reading, read] = useState(false);
+  const [seen, observe] = useState<{
+    fragments: number;
+    overwritten: boolean;
+  }>();
+  useEffect(() => {
+    let live = true;
+    observe(undefined);
+    if (row)
+      rpc<{ fragments: number; overwritten: boolean }>("indicators", {
+        job_id: jobId,
+        id: row.id,
+      })
+        .then((value) => live && observe(value))
+        .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [row?.id, jobId]);
   useEffect(() => {
     let live = true;
     show(undefined);
@@ -72,6 +90,39 @@ export function Inspector({
     ],
     [t("Position", "Offset"), row.offset == null ? "—" : String(row.offset)],
   ];
+  const chances: string[] = [];
+  if (seen) {
+    if (seen.fragments === 0)
+      chances.push(
+        t(
+          "Aucune position connue : le contenu ne peut pas être relu.",
+          "No known position: the content cannot be read back.",
+        ),
+      );
+    if (seen.fragments > 1)
+      chances.push(
+        t(
+          `Fichier en ${seen.fragments} morceaux.`,
+          `File in ${seen.fragments} pieces.`,
+        ),
+      );
+    if (seen.overwritten)
+      chances.push(
+        t(
+          "Une partie de sa place appartient maintenant à un autre fichier.",
+          "Part of its space now belongs to another file.",
+        ),
+      );
+    if (row.deleted)
+      chances.push(
+        t(
+          "Fichier supprimé : sur un SSD, le contenu est souvent déjà effacé (TRIM).",
+          "Deleted file: on an SSD the content is often already erased (TRIM).",
+        ),
+      );
+  }
+  if (chances.length)
+    facts.push([t("Constaté", "Observed"), chances.join(" ")]);
   if (row.copies > 1)
     facts.push([
       t("Contenus identiques", "Identical copies"),

@@ -151,3 +151,38 @@ fn a_removed_medium_keeps_results_and_resumes() {
         .unwrap();
     assert_eq!(store.jobs().unwrap()[0].count, 3);
 }
+
+#[test]
+fn a_session_travels_as_a_file_and_stays_bound_to_its_medium() {
+    use recovery_core::block::MemSource;
+    let dir = tempfile::tempdir().unwrap();
+    let mut data = vec![0; 1 << 20];
+    data[..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
+    let src = MemSource(data, 512);
+    let mut store = evidence::Store::open(&dir.path().join("a.db")).unwrap();
+    let job = store.create(&src, "key", "deep").unwrap();
+    store
+        .run(job, &src, "key", &Default::default(), |_, _| {})
+        .unwrap();
+    let file = store.export_session(job).unwrap();
+
+    let mut other = evidence::Store::open(&dir.path().join("b.db")).unwrap();
+    let copy = other.import_session(&file).unwrap();
+    assert_eq!(other.summary(copy).unwrap(), store.summary(job).unwrap());
+    assert!(other.checked(copy, &src, "key").is_ok());
+    assert!(other.checked(copy, &src, "another medium").is_err());
+    let first = other.page(copy, 0, "", "", 10).unwrap()[0].id;
+    assert_eq!(other.indicators(copy, first).unwrap().fragments, 1);
+
+    let text = String::from_utf8(file).unwrap();
+    for hostile in [
+        text.replace("\"monthe_session\":1", "\"monthe_session\":2"),
+        text.replace("\"offset\":0,\"bytes\":", "\"offset\":99999999,\"bytes\":"),
+        text.replace("\"mode\":\"deep\"", "\"mode\":\"deep\",\"run\":1"),
+        "[]".into(),
+    ] {
+        assert_ne!(hostile, text);
+        assert_eq!(other.import_session(hostile.as_bytes()), Err("BAD_REQUEST"));
+    }
+    assert_eq!(other.jobs().unwrap().len(), 1);
+}

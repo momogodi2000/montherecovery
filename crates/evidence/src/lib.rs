@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Versioned local sessions. Only metadata is persisted.
 pub mod report;
+mod transfer;
 use recovery_core::settings::ResourceMode;
 use recovery_core::{
     block::{
@@ -71,6 +72,15 @@ pub struct Item {
     pub sha256: Option<String>,
     /// Number of candidates of this session with identical content, itself included.
     pub copies: u64,
+}
+
+/// What was observed about one file. Facts only: no score and no percentage.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct Indicators {
+    /// Separate ranges holding the content; 0 means no position is known.
+    pub fragments: u64,
+    /// Part of the space of this deleted file also belongs to an existing one.
+    pub overwritten: bool,
 }
 
 pub fn fingerprint(src: &dyn BlockSource, key: &str) -> Result<String> {
@@ -368,6 +378,34 @@ impl Store {
             .query_map(params![id, after, status, search, limit], item)
             .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
+    pub fn indicators(&self, job: i64, id: i64) -> Result<Indicators> {
+        let entry = self.selected(job, id)?;
+        let mut overwritten = false;
+        if entry.deleted && !entry.extents.is_empty() {
+            let mut query = self
+                .0
+                .prepare("SELECT extents FROM candidates WHERE job_id=? AND deleted=0 AND id<>?")
+                .map_err(db)?;
+            let mut rows = query.query([job, id]).map_err(db)?;
+            while let Some(row) = rows.next().map_err(db)? {
+                let raw: String = row.get(0).map_err(db)?;
+                let live: Vec<Extent> = serde_json::from_str(&raw).map_err(|_| DB)?;
+                if live.iter().any(|l| {
+                    entry.extents.iter().any(|d| {
+                        d.offset < l.offset.saturating_add(l.bytes)
+                            && l.offset < d.offset.saturating_add(d.bytes)
+                    })
+                }) {
+                    overwritten = true;
+                    break;
+                }
+            }
+        }
+        Ok(Indicators {
+            fragments: entry.extents.len() as u64,
+            overwritten,
+        })
     }
     pub fn selected(&self, job: i64, id: i64) -> Result<Entry> {
         self.0.query_row("SELECT name,status,size,modified,deleted,extents FROM candidates WHERE job_id=? AND id=?",params![job,id],|r|{

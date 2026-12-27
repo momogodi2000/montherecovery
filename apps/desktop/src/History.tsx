@@ -39,6 +39,16 @@ export function HistoryActions({
         >
           {t("Vérifier un export", "Verify an export")}
         </button>
+        <button
+          onClick={() =>
+            task(async () => {
+              if ((await rpc<number | null>("import_session")) !== null)
+                await refresh();
+            })
+          }
+        >
+          {t("Importer une session", "Import a session")}
+        </button>
         <button onClick={() => task(() => rpc("export_history"))}>
           {t("Exporter l’historique", "Export history")}
         </button>

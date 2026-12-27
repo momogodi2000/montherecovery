@@ -199,10 +199,10 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 | A7 | A2–A6 | docs | fait (26/12/2026) : matrice, CHANGELOG, rapports, captures, PDF ; `.deb` toujours absent (A1) | voir `git log CHANGELOG.md` | AUDIT et THREAT_MODEL seulement complétés, pas réécrits |
 | B1 | A7 | partition, diagnose | fait (26/12/2026) : `partition::lost`, recherche à 63 secteurs et chaque Mio, sans écriture | voir `git log crates/partition/src/lost.rs` | secteur par secteur non proposé ; GPT de secours déjà lue avant ; diagnostic limité aux 2 premiers Gio ; aucun essai sur disque réel |
 | B2 | A7 | image.rs, UI | fait (27/12/2026) : seconde passe par blocs puis secteurs, résultat persisté, carte lu/lent/illisible | voir `git log crates/recovery-core/src/image.rs` | la carte n’apparaît qu’à la fin ; aucun disque abîmé réel |
-| B3 | B2 | recovery-core | à faire | | |
-| B4 | A7 | carving (parallélisable avec B1, B2) | à faire | | |
-| B5 | A2 | evidence, explorer | à faire | | |
-| B6 | B5 | evidence | à faire | | |
+| B3 | B2 | recovery-core | couvert par l’image existante (une image prise comme source donne un RAW vérifié par SHA-256) ; clonage vers un disque non implémenté | — | aucun écran « restaurer » distinct |
+| B4 | A7 | carving | fait (27/12/2026) : WebP, TIFF, GZIP, PPTX, MP3 (avec ID3), MOV, MKV/WebM, ELF, PE, `signatures.toml`, essai sur entrées aléatoires | voir `git log crates/carving` | FLAC et job cargo-fuzz non faits ; fichiers synthétiques seulement |
+| B5 | A2 | evidence, explorer | fait (27/12/2026) : constats (morceaux, place reprise, TRIM), sans pourcentage ni changement de schéma | voir `git log crates/evidence` | erreurs de lecture par fichier non enregistrées |
+| B6 | B5 | evidence | fait (27/12/2026) : export et import JSON borné ; l’empreinte du support reste exigée | voir `git log crates/evidence/src/transfer.rs` | boîtes de dialogue non cliquées |
 | B7 | tous | versions, docs, dist-release | à faire | | |
 
 ## 7. Feuille de route au-delà (ne pas commencer sans accord)

@@ -164,6 +164,14 @@ enum Command {
         job_id: i64,
         id: i64,
     },
+    Indicators {
+        job_id: i64,
+        id: i64,
+    },
+    ExportSession {
+        job_id: i64,
+    },
+    ImportSession,
     Report {
         job_id: i64,
         format: String,
@@ -560,6 +568,13 @@ impl Desktop {
                 operator,
             } => self.report(&app, job_id, &format, &operator),
             Command::ExportHistory => self.export_history(&app),
+            Command::Indicators { job_id, id } => Ok(json!(self
+                .reads
+                .lock()
+                .map_err(|_| "BUSY")?
+                .indicators(job_id, id)?)),
+            Command::ExportSession { job_id } => self.export_session(&app, job_id),
+            Command::ImportSession => self.import_session(&app),
             Command::DeleteAll => Ok(json!(self
                 .writes
                 .try_lock()
