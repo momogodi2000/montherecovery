@@ -10,3 +10,10 @@ Read that plan first. It is written in French; its rules are mandatory.
   or virtual disks that the test itself creates.
 - Never claim a test, capture or validation that did not happen.
 - Claim a work package in the status table and push before starting it.
+
+
+## Budget disque Rust / Rust disk budget
+
+Lire [RUST-ESPACE-DISQUE.md](RUST-ESPACE-DISQUE.md) avant les builds importants. Conserver les profils dev économes en disque ; surveiller les sorties cumulées (alerte 8 Gio, réévaluation 15 Gio). Aucun nettoyage automatique ni suppression de données.
+
+Read that policy before large builds. Keep the disk-saving dev profiles, measure aggregate build outputs, and obtain scoped authorization before cleanup.
