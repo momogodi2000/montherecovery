@@ -146,8 +146,8 @@ impl<D: Devices> Session<D> {
                 src.check(offset, len as usize)
                     .map_err(|_| Error::OutOfBounds)?;
                 let mut data = vec![0; len as usize];
+                // The drive stays open: a bad sector is reported, the others stay readable.
                 if src.read_at(offset, &mut data).is_err() {
-                    self.selected = None;
                     return Err(Error::ReadError);
                 }
                 Ok((Answer::Data(len), data))

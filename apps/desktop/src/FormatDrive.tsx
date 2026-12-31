@@ -192,6 +192,8 @@ export function FormatDrive({
                   onClick={() => {
                     confirm(false);
                     task(async () => {
+                      // A refusal or failure leaves the form ready for a new attempt.
+                      setPhrase("");
                       await rpc("format_drive", {
                         disk,
                         filesystem,

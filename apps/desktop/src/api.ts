@@ -7,6 +7,8 @@ export type Source = {
   sector: number;
   format: string;
   diagnosis?: Diagnosis;
+  /** The physical drive, when the source is not an image file. */
+  disk?: string | null;
 };
 export type Diagnosis = {
   state: string;
@@ -22,6 +24,16 @@ export type Diagnosis = {
   }[];
   advice_fr: string;
   advice_en: string;
+};
+export type UpdateOffer = {
+  available: boolean;
+  update_available: boolean;
+  version: string | null;
+  notes: string | null;
+  mandatory: boolean;
+  verified: boolean;
+  name: string | null;
+  size: number | null;
 };
 export type Preview = {
   kind: "text" | "image" | "hex";
@@ -142,8 +154,40 @@ export class ApiError extends Error {
   }
 }
 let seq = 0;
+let watcher: (cmd: string) => void = () => {};
+/** Tells the window which long command is running. */
+export function watchCommands(listener: (cmd: string) => void) {
+  watcher = listener;
+}
+/** Commands the engine can stop on request. */
+export const CANCELLABLE = [
+  "probe",
+  "unlock",
+  "pick_image",
+  "image",
+  "export_selection",
+  "verify_export",
+  "run_migration",
+];
+const BACKGROUND = [
+  "cancel",
+  "history",
+  "list_devices",
+  "disk_health",
+  "format_options",
+  "open_portal",
+  "update_check",
+  "update_download",
+  "update_cancel",
+  "update_install",
+  "donate_create",
+  "donate_status",
+  "support_diagnostics",
+  "support_send",
+];
 export async function rpc<T>(cmd: string, params?: object): Promise<T> {
   const id = ++seq;
+  if (!BACKGROUND.includes(cmd)) watcher(cmd);
   const result = await invoke<{
     v: number;
     id: number;

@@ -73,6 +73,62 @@ impl Format {
     }
 }
 
+/// A quick format takes seconds; large or slow media a few minutes. Past this the
+/// formatter is stopped, so that nothing waits forever.
+#[cfg(feature = "device-format")]
+pub(crate) const FORMAT_LIMIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Waits for the formatter, and kills it after `limit`.
+#[cfg(feature = "device-format")]
+pub(crate) fn finish(
+    command: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> Result<(), &'static str> {
+    use std::process::Stdio;
+    let mut child = command
+        // A question from the formatter gets end of file, never a silent wait.
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| "FORMAT_FAILED")?;
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return status.success().then_some(()).ok_or("FORMAT_FAILED");
+            }
+            Ok(None) if start.elapsed() < limit => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            _ => {
+                let _ = child.kill();
+                // Not `wait`: a process blocked in the driver cannot be reaped.
+                let _ = child.try_wait();
+                return Err("FORMAT_TIMEOUT");
+            }
+        }
+    }
+}
+
+#[cfg(all(test, feature = "device-format"))]
+#[test]
+fn a_formatter_that_hangs_is_stopped() {
+    if std::env::var_os("MONTHE_TEST_HANG").is_some() {
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        return;
+    }
+    // This test program, run again, stands in for a formatter.
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["--exact", "format::a_formatter_that_hangs_is_stopped"])
+        .env("MONTHE_TEST_HANG", "1");
+    let start = std::time::Instant::now();
+    let limit = std::time::Duration::from_millis(200);
+    assert_eq!(finish(&mut command, limit), Err("FORMAT_TIMEOUT"));
+    assert!(start.elapsed() < std::time::Duration::from_secs(10));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,17 +212,8 @@ pub(crate) fn format_block_device(
     if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_block_device()) {
         return Err("INVALID_TARGET");
     }
-    let done = formatter(fs, label)
-        .map_err(|_| "UNSUPPORTED_FEATURE")?
-        .arg(&path)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .map_err(|_| "FORMAT_FAILED")?;
-    if !done.success() {
-        return Err("FORMAT_FAILED");
-    }
+    let mut command = formatter(fs, label).map_err(|_| "UNSUPPORTED_FEATURE")?;
+    finish(command.arg(&path), FORMAT_LIMIT)?;
     std::fs::File::open(&path)
         .and_then(|f| f.sync_all())
         .map_err(|_| "FORMAT_FAILED")

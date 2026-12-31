@@ -22,7 +22,7 @@ See the [Windows](installation/windows.en.md) or [Linux](installation/linux.en.m
 - Left: **Home**, **Recover**, **Manage storage**, **Erase** (simulation), **Sessions**, **Settings**, **About**. Alt+1 to Alt+7 open them.
 - Top: French or English. The colours follow your system's light or dark theme.
 
-On Windows, run `Monthe-Recovery-0.4.0-windows-x64-setup.exe`. On Debian or Ubuntu, install the package with `sudo apt install "./Monthe Recovery_0.4.0_amd64.deb"`. The AppImage runs without installation after `chmod +x`, but it can neither read a physical disk nor format: that needs the installed package.
+On Windows, run `Monthe-Recovery-0.5.0-windows-x64-setup.exe`. On Debian or Ubuntu, install the package with `sudo apt install "./Monthe Recovery_0.5.0_amd64.deb"`. The AppImage runs without installation after `chmod +x`, but it can neither read a physical disk nor format: that needs the installed package.
 
 ## Choose a source
 - **Open RAW image**: a sector-by-sector image file. No special permission.
@@ -114,5 +114,9 @@ No real secure erasure, no cloning or restoring to a physical disk, no RAID, mac
 
 ## Command line
 `monthe --help` shows the syntax. `--json` gives structured output. Exit code 0: done; 1: error; 2: wrong usage.
+
+## Help and donate
+
+The "Help and donate" page sends a donation or a support request only when you press the button. Payment happens in your browser; "Check the donation status" asks the portal what really happened. Technical information is attached only if you tick the box, and you read it first.
 
 Contact: yvangodimomo@gmail.com · monthenetwork.com

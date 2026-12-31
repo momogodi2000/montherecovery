@@ -2,7 +2,7 @@
 
 Offline data recovery, drive diagnosis, imaging and migration for Windows and Linux. French and English interface.
 
-> **Status: 0.3.0, pre-release.** Unsigned packages, not validated on real hardware, no independent security or legal review. Real erasure is disabled. Real formatting is limited to removable media and has not been tried on a physical drive.
+> **Status: 0.5.0, pre-release.** Unsigned packages, not validated on real hardware, no independent security or legal review. Real erasure is disabled. Real formatting is limited to removable media and has not been tried on a physical drive.
 
 *En bref : logiciel libre de récupération de données, hors ligne et sans compte. Documentation en français : [manuel](docs/USER_GUIDE.fr.md), [installation Windows](docs/installation/windows.fr.md), [Linux](docs/installation/linux.fr.md).*
 
@@ -22,7 +22,8 @@ Get files back from a damaged or emptied medium without making things worse: sou
 | Migration (backup, you reformat, restore) | implemented |
 | Physical drives through a read-only assistant | implemented; UAC/polkit flow not tested interactively |
 | Drive health from the system | Windows only, best effort |
-| Erasure | **simulation only** |
+| Erasure, low-level format | **simulation only**, not available |
+| Update check, signed and verified download | implemented; needs the publisher key at build time |
 | Formatting of removable media (USB, SD) | implemented; tried on virtual disks only, never on a physical drive |
 | Free-space-only deep scan (FAT32, exFAT, NTFS, EXT4) | implemented |
 | RAID, macOS, mobile devices | not available |
@@ -60,7 +61,7 @@ Details and corpus checks: [developer guide](docs/DEVELOPER.en.md).
 A ten-step guide opens at first launch. Then: choose an image or a drive, read the diagnosis, scan, preview, export to another disk. [User manual](docs/USER_GUIDE.en.md), [PDF editions](docs/pdf/), [advanced recovery](docs/user-guides/advanced-recovery.en.md).
 
 ## 9. Security, permissions and privacy
-The application refuses to run elevated; only the read assistant can be. No telemetry, no network calls in the application code. [Security and privacy guide](docs/security/security-privacy.en.md), [threat model](docs/security/THREAT_MODEL.md), [privacy policy](docs/legal/privacy.en.md).
+The application refuses to run elevated; only the read assistant can be. No telemetry. Recovery runs offline. Updates from the official portal are optional; donations and support requests are sent only when you ask, and payment happens in the browser. See [portal privacy and behavior](docs/project/OFFICIAL_PORTAL.md). [Security and privacy guide](docs/security/security-privacy.en.md), [threat model](docs/security/THREAT_MODEL.md), [privacy policy](docs/legal/privacy.en.md).
 
 ## 10. Limitations
 Overwritten or trimmed data is lost. Fragmented files are not reassembled by the deep scan. Carved files are limited to 64 MiB. See the [disclaimer](docs/legal/disclaimer.en.md).

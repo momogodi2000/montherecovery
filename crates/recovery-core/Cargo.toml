@@ -1,6 +1,7 @@
 [package]
 name = "recovery-core"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 license.workspace = true
 
@@ -8,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+monthe-platform = { path = "../platform" }
 fs-ext = { path = "../fs-ext" }
 fs-ntfs = { path = "../fs-ntfs" }
 fs-fat = { path = "../fs-fat" }

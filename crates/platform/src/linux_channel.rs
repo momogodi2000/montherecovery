@@ -18,7 +18,8 @@ use std::{
 const READER: &str = "/usr/lib/monthe-recovery/monthe-reader";
 const FORMATTER: &str = "/usr/lib/monthe-recovery/monthe-formatter";
 const DESKTOP: &str = "/usr/bin/monthe-recovery";
-const IDLE: Duration = Duration::from_secs(60);
+/// How long the application waits for an answer. A damaged area can be slow.
+const IDLE: Duration = Duration::from_secs(180);
 /// A file system on a large medium can take minutes to write.
 const FORMAT_WAIT: Duration = Duration::from_secs(900);
 pub type Channel = UnixStream;
@@ -176,6 +177,8 @@ fn connect(helper: &str) -> Result<Channel> {
     let stream = UnixStream::connect(path)?;
     verify(&stream, pid, uid)?;
     check_binary(Path::new(&format!("/proc/{pid}/exe")), DESKTOP)?;
+    // The assistant waits for its next order as long as the application is there.
+    stream.set_read_timeout(None)?;
     Ok(stream)
 }
 

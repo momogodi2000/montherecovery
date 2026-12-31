@@ -2,28 +2,18 @@
 //! RG-02/03. Physical origin is resolved from the OS and never supplied as a CLI disk label.
 use block_io::{files::*, inventory, BlockSource, ImageSource};
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 #[cfg(windows)]
 fn physical(path: &Path) -> Result<String> {
-    let exe = PathBuf::from(std::env::var_os("SystemRoot").ok_or(invalid("SystemRoot"))?)
-        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-    let name = path.to_str().ok_or(invalid("path encoding"))?;
-    let name = name.strip_prefix(r"\\?\").unwrap_or(name);
-    if name.as_bytes().get(1) != Some(&b':') {
+    // Direct system queries: this runs several times for every exported file.
+    let (number, bus) =
+        monthe_platform::physical_disk(path).map_err(|_| invalid("UNKNOWN_DISK"))?;
+    if bus == "Other" {
         return Err(invalid("UNKNOWN_DISK"));
     }
-    let output=Command::new(exe).env("MONTHE_RESOLVE",name).args(["-NoProfile","-NonInteractive","-Command",r#"
- $ErrorActionPreference='Stop'
- $d=@(Get-Volume -FilePath $env:MONTHE_RESOLVE | Get-Partition | Get-Disk)
- if ($d.Count -ne 1 -or [string]$d[0].BusType -notin @('USB','NVMe','SATA','ATA','SD','MMC','SAS')) {exit 1}
- [Console]::Write($d[0].Number)
- "#]).output()?;
-    let id = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if !output.status.success() || id.parse::<u32>().is_err() {
-        return Err(invalid("UNKNOWN_DISK"));
-    }
-    Ok(id)
+    Ok(number.to_string())
 }
 #[cfg(target_os = "linux")]
 fn physical(path: &Path) -> Result<String> {

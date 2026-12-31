@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 (unreleased, pre-release)
+
+### Fixed
+- The read assistant no longer stops after one idle minute (every later scan then reported the drive as removed, until restart). A closed assistant is asked again.
+- One unreadable sector no longer disconnects the drive: scans and imaging continue.
+- Exporting no longer starts PowerShell several times per file.
+- A standard account that types another administrator's password can use the assistants.
+- Formatting can no longer wait forever: a volume held by another program is reported, and the formatter is stopped after 10 minutes.
+- A drive without medium or with missing properties no longer empties the drive list; system queries have a time limit.
+
+### Added
+- Progress text and elapsed time for long operations; examining a drive can be cancelled.
+- "Help and donate" page: donations (payment in the browser, status confirmed by the portal) and support requests with optional technical information shown before sending.
+- Update check against the official portal, signed manifest, verified and resumable download, confirmed installation.
+- Installer: refuses a downgrade, closes the running application on upgrade, updated privacy page.
+
 ## 0.4.0 (unreleased, pre-release)
 
 ### Added

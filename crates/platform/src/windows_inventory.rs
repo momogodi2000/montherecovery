@@ -8,22 +8,24 @@ use wmi::WMIConnection;
 #[serde(rename_all = "PascalCase")]
 struct Drive {
     number: u32,
-    friendly_name: String,
+    // Card readers without a card and dying drives report null here. One such
+    // drive must not hide every other one.
+    friendly_name: Option<String>,
     serial_number: Option<String>,
-    bus_type: u16,
-    size: u64,
-    logical_sector_size: u32,
-    physical_sector_size: u32,
-    is_system: bool,
-    is_boot: bool,
-    is_read_only: bool,
+    bus_type: Option<u16>,
+    size: Option<u64>,
+    logical_sector_size: Option<u32>,
+    physical_sector_size: Option<u32>,
+    is_system: Option<bool>,
+    is_boot: Option<bool>,
+    is_read_only: Option<bool>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct Part {
     disk_number: u32,
     partition_number: u32,
-    size: u64,
+    size: Option<u64>,
     access_paths: Option<Vec<String>>,
 }
 
@@ -37,6 +39,10 @@ pub fn inventory() -> std::io::Result<Vec<Disk>> {
         .map_err(err)?;
     let mut disks = Vec::new();
     for d in drives {
+        // No medium inside: there is nothing to read or format.
+        let Some(bytes) = d.size.filter(|s| *s > 0) else {
+            continue;
+        };
         let mut volumes: Vec<_> = parts
             .iter()
             .filter(|p| p.disk_number == d.number)
@@ -46,13 +52,13 @@ pub fn inventory() -> std::io::Result<Vec<Disk>> {
                 mounts.sort();
                 PartitionInfo {
                     id: p.partition_number.to_string(),
-                    bytes: p.size,
+                    bytes: p.size.unwrap_or(0),
                     mounts,
                 }
             })
             .collect();
         volumes.sort_by(|a, b| a.id.cmp(&b.id));
-        let bus = match d.bus_type {
+        let bus = match d.bus_type.unwrap_or(0) {
             1 => "SCSI",
             3 => "ATA",
             7 => "USB",
@@ -66,15 +72,16 @@ pub fn inventory() -> std::io::Result<Vec<Disk>> {
         };
         disks.push(Disk {
             id: d.number.to_string(),
-            model: d.friendly_name,
+            model: d.friendly_name.unwrap_or_default(),
             serial: d.serial_number,
             bus: bus.into(),
-            bytes: d.size,
-            sector: d.logical_sector_size,
-            physical_sector: d.physical_sector_size,
+            bytes,
+            sector: d.logical_sector_size.unwrap_or(512),
+            physical_sector: d.physical_sector_size.unwrap_or(512),
             volumes,
-            system: d.is_system || d.is_boot,
-            read_only: d.is_read_only,
+            // Unknown counts as protected.
+            system: d.is_system.unwrap_or(true) || d.is_boot.unwrap_or(true),
+            read_only: d.is_read_only.unwrap_or(true),
         });
     }
     Ok(disks)

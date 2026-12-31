@@ -17,6 +17,10 @@ function operation(cmd: string | undefined, t: T) {
     case "export_selection":
     case "verify_export":
       return t("Exporter et vérifier", "Exporting and verifying");
+    case "format_drive":
+      return t("Formater un support", "Formatting a drive");
+    case "smart":
+      return t("Lire la santé", "Reading drive health");
     case "list_devices":
       return t("Lire la liste des supports", "Reading the drive list");
     case "image":

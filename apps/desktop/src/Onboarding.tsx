@@ -130,8 +130,8 @@ export function Onboarding({
         <>
           <p>
             {t(
-              "Aucune télémétrie ni connexion réseau. L’historique et les journaux restent sur cet ordinateur.",
-              "No telemetry and no network connection. History and logs stay on this computer.",
+              "Aucune télémétrie. Le réseau ne sert que si vous le demandez : mises à jour, don, assistance. L’historique et les journaux restent sur cet ordinateur.",
+              "No telemetry. The network is only used when you ask for it: updates, donation, support. History and logs stay on this computer.",
             )}
           </p>
           <label>

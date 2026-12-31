@@ -14,6 +14,11 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=ETS MONTHE NETWORK
 AppPublisherURL=https://monthenetwork.com
+AppSupportURL=https://monthenetwork.com
+AppUpdatesURL=https://monthenetwork.com/fr/applications/montherecovery
+VersionInfoCompany=ETS MONTHE NETWORK
+VersionInfoProductName={#AppName}
+VersionInfoCopyright=© ING. MOMO GODI YVAN
 AppCopyright=© ING. MOMO GODI YVAN
 AppContact=yvangodimomo@gmail.com
 VersionInfoVersion={#AppVersion}
@@ -33,6 +38,9 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
+; An upgrade closes the running application; its assistants end with it.
+CloseApplications=yes
+RestartApplications=no
 LicenseFile={#Root}LICENSE
 SetupIconFile={#Root}apps\desktop\src-tauri\icons\Monthe.ico
 UninstallDisplayIcon={app}\{#AppExe}
@@ -80,6 +88,8 @@ en.OldPerUser=An older Monthe Recovery installation exists for your account. Uni
 fr.RemoveData=Supprimer aussi l'historique, les réglages et les journaux de Monthe Recovery pour ce compte ?%n%n%1%n%nLes fichiers que vous avez récupérés ou exportés ne sont pas touchés.
 en.RemoveData=Also remove Monthe Recovery history, settings and logs for this account?%n%n%1%n%nFiles you recovered or exported are not touched.
 
+fr.Newer=Une version plus récente de Monthe Recovery (%1) est déjà installée. Désinstallez-la d'abord pour revenir en arrière.
+en.Newer=A newer version of Monthe Recovery (%1) is already installed. Uninstall it first to go back.
 fr.FixedFolder=Monthe Recovery ne peut être installé que dans %1, un dossier protégé requis par l'assistant de lecture.
 en.FixedFolder=Monthe Recovery can only be installed in %1, a protected folder required by the read assistant.
 
@@ -140,8 +150,27 @@ begin
     and (Version <> '') and (Version <> '0.0.0.0');
 end;
 
+// The installed version when it is newer than this one, otherwise nothing.
+function NewerInstalled: String;
+var
+  Installed: String;
+  Found, Offered: Int64;
+begin
+  Result := '';
+  if RegQueryStringValue(HKLM64, 'Software\{#AppName}', 'Version', Installed)
+    and StrToVersion(Installed, Found) and StrToVersion('{#AppVersion}', Offered)
+    and (ComparePackedVersion(Found, Offered) > 0) then
+    Result := Installed;
+end;
+
 function InitializeSetup: Boolean;
 begin
+  if NewerInstalled <> '' then
+  begin
+    SuppressibleMsgBox(FmtMessage(CustomMessage('Newer'), [NewerInstalled]), mbCriticalError, MB_OK, IDOK);
+    Result := False;
+    exit;
+  end;
   // A silent installation shows no licence page, so it must be accepted on the command line.
   if WizardSilent and (ExpandConstant('{param:ACCEPTEULA|0}') <> '1') then
   begin
@@ -187,6 +216,8 @@ begin
   DeleteFile(Name);
   DeleteFile(Folder + '\session.lock');
   DelTree(Folder + '\logs', True, True, True);
+  // Update packages that the application downloaded.
+  DelTree(Folder + '\updates', True, True, True);
   RemoveDir(Folder);
   DelTree(ExpandConstant('{localappdata}\com.monthenetwork.recovery'), True, True, True);
 end;

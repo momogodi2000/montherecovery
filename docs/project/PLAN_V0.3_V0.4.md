@@ -214,5 +214,16 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 Codex, tâche demandée par le propriétaire, distincte des sprints fonctionnels : profils dev économes en disque et consignes persistantes. Aucun code métier, base, dépendance ou profil release modifié. Vérification : cargo metadata --offline --frozen --no-deps --format-version 1 réussi dans les trois workspaces ; analyse TOML confirmant que seuls debug/incremental du profil dev changent ; SHA-256 des trois Cargo.lock inchangés ; git diff --check réussi dans les deux dépôts. Aucun build complet, test applicatif ni nettoyage lancé ; aucune mesure de gain sur les futures compilations. Les validations fonctionnelles des sprints ne sont pas clôturées par cette maintenance. Travail local, sans publication distante.
 
 ## Portail officiel — 31 décembre 2026
-En cours : intégration demandée par le propriétaire du portail monthenetwork.com pour les téléchargements, vérifications de mises à jour facultatives et dons GeniusPay côté serveur. Cette demande autorise uniquement ces appels réseau ; récupération hors ligne et données locales préservées. Fichiers : interface desktop, commande d’ouverture du portail, CSP, documentation. Aucun test sur disque physique. Validation et limites à compléter.
+En cours : intégration demandée par le propriétaire du portail monthenetwork.com pour les téléchargements, vérifications de mises à jour facultatives et dons traités côté serveur. Cette demande autorise uniquement ces appels réseau ; récupération hors ligne et données locales préservées. Fichiers : interface desktop, commande d’ouverture du portail, CSP, documentation. Aucun test sur disque physique. Validation et limites à compléter.
 
+
+## 0.5.0 — 31 décembre 2026 : blocages Windows, installateur, mises à jour
+
+Demande du propriétaire. Corrigé : l'assistant de lecture s'arrêtait après 60 s d'inactivité ; une
+erreur de secteur fermait le support ; l'export lançait PowerShell plusieurs fois par fichier ;
+élévation avec un autre compte administrateur ; formatage sans limite de temps ; liste des supports
+vidée par un lecteur sans média. Ajouté : vérification et téléchargement signés des mises à jour,
+refus de retour en arrière dans l'installateur. Non vérifié : tout ce qui demande l'élévation ou du
+matériel réel (UAC, lecture et formatage d'une vraie clé, secteurs abîmés, installation), Linux
+(ni compilé ni exécuté sur ce poste). Travail local, sans commit ni publication.
+Ajout du même jour (propriétaire) : écrans de don et d'assistance, envois sur action seulement.

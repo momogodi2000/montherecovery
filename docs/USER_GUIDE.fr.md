@@ -22,7 +22,7 @@ Voir le guide [Windows](installation/windows.fr.md) ou [Linux](installation/linu
 - À gauche : **Accueil**, **Récupérer**, **Gérer un support**, **Effacer** (simulation), **Sessions**, **Réglages**, **À propos**. Alt+1 à Alt+7 les ouvrent.
 - En haut : français ou anglais. Les couleurs suivent le thème clair ou sombre du système.
 
-Sous Windows, lancez `Monthe-Recovery-0.4.0-windows-x64-setup.exe`. Sous Debian ou Ubuntu, installez le paquet avec `sudo apt install "./Monthe Recovery_0.4.0_amd64.deb"`. L’AppImage se lance sans installation après `chmod +x`, mais elle ne peut ni lire un disque physique ni formater : il faut le paquet installé.
+Sous Windows, lancez `Monthe-Recovery-0.5.0-windows-x64-setup.exe`. Sous Debian ou Ubuntu, installez le paquet avec `sudo apt install "./Monthe Recovery_0.5.0_amd64.deb"`. L’AppImage se lance sans installation après `chmod +x`, mais elle ne peut ni lire un disque physique ni formater : il faut le paquet installé.
 
 ## Choisir une source
 - **Ouvrir une image RAW** : un fichier image secteur par secteur. Aucune autorisation particulière.
@@ -114,5 +114,9 @@ Pas d’effacement sûr réel, pas de clonage ni de restauration vers un disque 
 
 ## Ligne de commande
 `monthe --help` affiche la syntaxe. `--json` donne une sortie structurée. Code de retour 0 : terminé ; 1 : erreur ; 2 : usage incorrect.
+
+## Aide et don
+
+La page « Aide et don » n’envoie un don ou une demande d’assistance que lorsque vous appuyez sur le bouton. Le paiement se fait dans votre navigateur ; « Vérifier l’état du don » demande au portail ce qui s’est réellement passé. Les informations techniques ne sont jointes que si vous cochez la case, et vous les lisez avant.
 
 Contact : yvangodimomo@gmail.com · monthenetwork.com
