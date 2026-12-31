@@ -9,6 +9,7 @@ import { ErrorPanel } from "./ErrorPanel";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
 import { About } from "./About";
+import { HelpDonate } from "./HelpDonate";
 import { OfficialPortal } from "./OfficialPortal";
 import { HistoryActions } from "./History";
 import { Home } from "./Home";
@@ -34,6 +35,7 @@ import {
   House,
   Info,
   Languages,
+  LifeBuoy,
   LockKeyhole,
   Play,
   Search,
@@ -56,7 +58,14 @@ import {
 import "./style.css";
 
 type Page =
-  "home" | "recover" | "manage" | "erase" | "history" | "settings" | "about";
+  | "home"
+  | "recover"
+  | "manage"
+  | "erase"
+  | "history"
+  | "settings"
+  | "help"
+  | "about";
 function App() {
   const [en, language] = useState(localStorage.getItem("lang") === "en");
   const t = (fr: string, eng: string) => (en ? eng : fr);
@@ -99,6 +108,7 @@ function App() {
     erase: t("Effacer", "Erase"),
     history: t("Sessions", "Sessions"),
     settings: t("Réglages", "Settings"),
+    help: t("Aide et don", "Help and donate"),
     about: t("À propos", "About"),
   };
   const modes: Record<string, string> = {
@@ -600,6 +610,7 @@ function App() {
             ...actions,
             { id: "history", icon: History },
             { id: "settings", icon: Settings2 },
+            { id: "help", icon: LifeBuoy },
             { id: "about", icon: Info },
           ] as const
         ).map(({ id, icon: Icon }) => (
@@ -702,6 +713,7 @@ function App() {
               sessions={sessions(false)}
             />
           )}
+          {page === "help" && <HelpDonate en={en} />}
           {page === "about" && <About t={t} en={en} />}
           {page === "settings" && (
             <SettingsPage

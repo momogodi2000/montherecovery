@@ -3,6 +3,7 @@
 ## 0.5.0 · pre-release
 
 - Fixes drives seen as removed after a minute, scans stopping at the first bad sector, very slow exports and formatting that could hang.
+- New "Help and donate" page: donate or contact support from the application.
 - Optional updates from monthenetwork.com: signed, checked, installed only when you confirm.
 
 Not signed, not validated on real hardware. Real erasure and low-level formatting are not available.
@@ -10,6 +11,7 @@ Not signed, not validated on real hardware. Real erasure and low-level formattin
 ## 0.5.0 · préversion
 
 - Corrige les supports déclarés retirés après une minute, les analyses arrêtées au premier secteur illisible, les exports très lents et le formatage qui pouvait rester bloqué.
+- Nouvelle page « Aide et don » : donner ou contacter l’assistance depuis l’application.
 - Mises à jour facultatives depuis monthenetwork.com : signées, vérifiées, installées seulement après votre accord.
 
 Non signé, non validé sur du matériel réel. Ni effacement réel ni formatage bas niveau.

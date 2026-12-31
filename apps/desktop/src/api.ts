@@ -180,6 +180,10 @@ const BACKGROUND = [
   "update_download",
   "update_cancel",
   "update_install",
+  "donate_create",
+  "donate_status",
+  "support_diagnostics",
+  "support_send",
 ];
 export async function rpc<T>(cmd: string, params?: object): Promise<T> {
   const id = ++seq;

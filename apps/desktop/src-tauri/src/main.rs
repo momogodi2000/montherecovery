@@ -4,6 +4,7 @@
 mod operations;
 mod portal;
 mod preview;
+mod service;
 mod update;
 
 use evidence::{Result, Store};
@@ -134,6 +135,32 @@ enum Command {
     UpdateDownload,
     UpdateCancel,
     UpdateInstall,
+    DonateCreate {
+        id: String,
+        amount: u64,
+        country: String,
+        #[serde(default)]
+        email: Option<String>,
+        locale: String,
+    },
+    DonateStatus {
+        id: String,
+    },
+    SupportDiagnostics {
+        locale: String,
+    },
+    SupportSend {
+        id: String,
+        category: String,
+        email: String,
+        #[serde(default)]
+        name: Option<String>,
+        subject: String,
+        message: String,
+        #[serde(default)]
+        diagnostics: Option<String>,
+        locale: String,
+    },
     Unlock {
         disk: String,
     },
@@ -588,6 +615,46 @@ impl Desktop {
                 update::install(&path, &asset)?;
                 Ok(Value::Null)
             }
+            Command::DonateCreate {
+                id,
+                amount,
+                country,
+                email,
+                locale,
+            } => service::donate(
+                &service::Donation {
+                    id,
+                    amount,
+                    country,
+                    email,
+                    locale,
+                },
+                portal::browse,
+            ),
+            Command::DonateStatus { id } => service::status(&id),
+            Command::SupportDiagnostics { locale } => Ok(json!(service::diagnostics(
+                &locale,
+                &SEEN.lock().map_err(|_| "BUSY")?
+            ))),
+            Command::SupportSend {
+                id,
+                category,
+                email,
+                name,
+                subject,
+                message,
+                diagnostics,
+                locale,
+            } => service::send(&service::Ticket {
+                id,
+                category,
+                email,
+                name,
+                subject,
+                message,
+                diagnostics,
+                locale,
+            }),
             Command::OpenPortal { page } => {
                 portal::open(&page)?;
                 Ok(json!(null))
@@ -833,6 +900,9 @@ fn device_name(id: &str) -> String {
     }
 }
 
+/// Error codes met since the start, for the diagnostics a person may choose to attach.
+static SEEN: Mutex<Vec<&str>> = Mutex::new(Vec::new());
+
 #[tauri::command]
 async fn request(app: AppHandle, message: Request) -> std::result::Result<Value, String> {
     let id = message.id;
@@ -851,6 +921,11 @@ async fn request(app: AppHandle, message: Request) -> std::result::Result<Value,
     Ok(match response {
         Ok(data) => json!({"v":1,"id":id,"ok":true,"data":data}),
         Err(code) => {
+            if let Ok(mut seen) = SEEN.lock() {
+                if !seen.contains(&code) && seen.len() < 20 {
+                    seen.push(code);
+                }
+            }
             let help = errors::guidance(code);
             let access = errors::access(code);
             json!({"v":1,"id":id,"ok":false,"error":{"code":code,"message_fr":help.message_fr,"message_en":help.message_en,"action_fr":help.action_fr,"action_en":help.action_en,"access_fr":access.map(|a| a.0),"access_en":access.map(|a| a.1),"native":native}})

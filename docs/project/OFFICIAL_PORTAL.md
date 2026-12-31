@@ -1,7 +1,7 @@
 # Portail officiel / Official portal
 
 À la demande du propriétaire, les nouveaux builds proposent les téléchargements officiels,
-les dons GeniusPay dans le navigateur et une vérification facultative des mises à jour sur
+les dons payés dans le navigateur et une vérification facultative des mises à jour sur
 https://monthenetwork.com. La récupération et le diagnostic restent hors ligne. Aucun
 fichier, nom de support, résultat d'analyse ou diagnostic n'est envoyé. Le serveur reçoit
 seulement application, version, plateforme et canal (et les métadonnées réseau habituelles).
@@ -21,9 +21,21 @@ Depuis 0.5.0, le moteur natif (`apps/desktop/src-tauri/src/update.rs`) fait les 
   sont vérifiés, à nouveau juste avant l'ouverture ;
 - rien ne s'installe seul : l'utilisateur confirme, puis l'installateur ordinaire s'ouvre.
 
-GeniusPay est appelé uniquement par le serveur EtsmontheNetwork. L'application n'encaisse
-rien, ne conserve aucune clé et n'interprète pas un retour de navigateur comme un paiement.
-Documentation serveur : dépôt EtsmontheNetwork, `docs/OFFICIAL_PORTAL.md`.
+## Dons et assistance dans l'application
+
+La page « Aide et don » envoie, seulement sur action de l'utilisateur, depuis le moteur natif
+(`apps/desktop/src-tauri/src/service.rs`) :
+
+- `POST /api/v1/dons` puis `GET /api/v1/dons/:id`. Le même identifiant est repris pour une
+  nouvelle tentative identique. La page de paiement n'est ouverte que si son adresse est en
+  HTTPS sur le domaine accepté par le serveur ; seul le `GET` dit ce qui s'est passé.
+- `POST /api/v1/support/tickets`. Les informations techniques sont facultatives, affichées
+  avant l'envoi, et limitées à la version, au système, à la langue et aux codes d'erreur.
+
+Réglages publics fixés dans le code : adresse de l'API, identifiant `montherecovery`, canaux.
+Le prestataire de paiement est appelé uniquement par le serveur du portail. L'application
+n'encaisse rien et ne conserve aucune clé. Documentation serveur : dépôt EtsmontheNetwork,
+`docs/OFFICIAL_PORTAL.md`.
 
 Les installateurs 0.4.0 précèdent cette intégration ; elle arrive avec la 0.5.0. Avant
 d'annoncer les mises à jour : générer la clé (dépôt du portail, `scripts/sign-releases.mjs`),

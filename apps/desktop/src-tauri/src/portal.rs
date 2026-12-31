@@ -8,6 +8,12 @@ pub(crate) fn open(page: &str) -> Result<()> {
         "donate" => "https://monthenetwork.com/donate.html?app=montherecovery",
         _ => return Err("PORTAL_INVALID_PAGE"),
     };
+    browse(url)
+}
+
+/// Opens an address in the system browser. Callers give a fixed address, or one they
+/// have checked.
+pub(crate) fn browse(url: &str) -> Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

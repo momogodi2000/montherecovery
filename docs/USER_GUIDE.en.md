@@ -115,4 +115,8 @@ No real secure erasure, no cloning or restoring to a physical disk, no RAID, mac
 ## Command line
 `monthe --help` shows the syntax. `--json` gives structured output. Exit code 0: done; 1: error; 2: wrong usage.
 
+## Help and donate
+
+The "Help and donate" page sends a donation or a support request only when you press the button. Payment happens in your browser; "Check the donation status" asks the portal what really happened. Technical information is attached only if you tick the box, and you read it first.
+
 Contact: yvangodimomo@gmail.com · monthenetwork.com

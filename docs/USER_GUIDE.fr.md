@@ -115,4 +115,8 @@ Pas d’effacement sûr réel, pas de clonage ni de restauration vers un disque 
 ## Ligne de commande
 `monthe --help` affiche la syntaxe. `--json` donne une sortie structurée. Code de retour 0 : terminé ; 1 : erreur ; 2 : usage incorrect.
 
+## Aide et don
+
+La page « Aide et don » n’envoie un don ou une demande d’assistance que lorsque vous appuyez sur le bouton. Le paiement se fait dans votre navigateur ; « Vérifier l’état du don » demande au portail ce qui s’est réellement passé. Les informations techniques ne sont jointes que si vous cochez la case, et vous les lisez avant.
+
 Contact : yvangodimomo@gmail.com · monthenetwork.com

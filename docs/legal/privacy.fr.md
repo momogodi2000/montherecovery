@@ -3,7 +3,13 @@
 > Version 1.1 · 2026-12-31 · À faire relire par un juriste avant toute publication officielle. Aucune relecture juridique n’a eu lieu.
 
 ## Résumé
-Monthe Recovery fonctionne hors ligne, sans compte et sans télémétrie. La récupération n’ouvre aucune connexion réseau. Les nouveaux builds peuvent contacter https://monthenetwork.com pour vérifier les versions, manuellement ou après activation des vérifications automatiques. La requête contient seulement le nom de l’application, sa version, la plateforme et le canal ; le serveur reçoit aussi les métadonnées de connexion habituelles, dont l’adresse IP. Aucun fichier, identifiant de support, résultat d’analyse ou diagnostic n’est envoyé. Les préférences de mise à jour restent dans la WebView locale ; un paquet de mise à jour téléchargé reste dans le dossier de données de l’application, sous `updates`. Les dons ouvrent le portail officiel dans le navigateur ; GeniusPay traite le paiement et le portail conserve référence, montant, devise, application et état. Aucun secret de paiement n’est stocké dans l’application. L’interface est affichée par un composant système (Microsoft Edge WebView2 sous Windows, WebKitGTK sous Linux) soumis aux règles de son éditeur.
+Monthe Recovery fonctionne hors ligne, sans compte et sans télémétrie. La récupération et le diagnostic n’ouvrent aucune connexion réseau. L’application ne contacte https://monthenetwork.com que dans les cas suivants, et le serveur reçoit alors aussi les métadonnées de connexion habituelles, dont l’adresse IP :
+
+- **Recherche de mise à jour**, à la demande ou après activation de la recherche automatique : nom de l’application, version, plateforme et canal. Un paquet de mise à jour téléchargé reste dans le dossier de données de l’application, sous `updates`.
+- **Don**, quand vous appuyez sur le bouton : un identifiant aléatoire, le nom de l’application, le montant, le pays, la langue de l’interface et, seulement si vous la saisissez, votre adresse électronique. Vous payez sur une page qui s’ouvre dans votre navigateur ; le paiement est traité par GeniusPay, qui reçoit ce que vous y saisissez selon ses propres règles de confidentialité. Aucune donnée bancaire n’est saisie dans l’application. Le portail conserve la référence du paiement, le montant, la devise, le pays, l’application et l’état. L’identifiant de votre dernier don est gardé sur cet ordinateur pour vérifier son état.
+- **Demande d’assistance**, quand vous appuyez sur Envoyer : la catégorie, votre adresse électronique, votre nom (facultatif), l’objet, le message, la version de l’application, le système (Windows ou Linux), la langue et, seulement si vous cochez la case, les informations techniques qui vous sont montrées avant (version, système, type de processeur, langue et codes d’erreur de la session). L’application n’ajoute aucun fichier, nom de fichier, chemin, identifiant ou numéro de série de support, résultat d’analyse ni contenu récupéré.
+
+Le portail conserve les dons et les demandes le temps de les traiter ; écrivez à l’éditeur pour y accéder ou les faire supprimer. L’interface est affichée par un composant système (Microsoft Edge WebView2 sous Windows, WebKitGTK sous Linux) soumis aux règles de son éditeur.
 
 ## Données conservées sur l’ordinateur
 | Donnée | Contenu | Emplacement Windows | Emplacement Linux | Durée |
@@ -23,4 +29,4 @@ Fichiers exportés, images disque, rapports (qui contiennent le nom d’opérate
 Supprimer une session ou tout l’historique, masquer les chemins, régler la conservation des journaux. La désinstallation Windows conserve les données sauf demande explicite ; la suppression du paquet Linux les conserve toujours (supprimez les dossiers ci-dessus).
 
 ## Responsable
-ETS MONTHE NETWORK, Yaoundé, Cameroun · yvangodimomo@gmail.com. L’éditeur ne reçoit aucune de ces données.
+ETS MONTHE NETWORK, Yaoundé, Cameroun · yvangodimomo@gmail.com. L’éditeur ne reçoit aucune des données de ce tableau.

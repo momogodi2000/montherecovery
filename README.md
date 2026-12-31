@@ -61,7 +61,7 @@ Details and corpus checks: [developer guide](docs/DEVELOPER.en.md).
 A ten-step guide opens at first launch. Then: choose an image or a drive, read the diagnosis, scan, preview, export to another disk. [User manual](docs/USER_GUIDE.en.md), [PDF editions](docs/pdf/), [advanced recovery](docs/user-guides/advanced-recovery.en.md).
 
 ## 9. Security, permissions and privacy
-The application refuses to run elevated; only the read assistant can be. No telemetry. Recovery runs offline. Updates from the official portal are optional; donations open in the browser. See [portal privacy and behavior](docs/project/OFFICIAL_PORTAL.md). [Security and privacy guide](docs/security/security-privacy.en.md), [threat model](docs/security/THREAT_MODEL.md), [privacy policy](docs/legal/privacy.en.md).
+The application refuses to run elevated; only the read assistant can be. No telemetry. Recovery runs offline. Updates from the official portal are optional; donations and support requests are sent only when you ask, and payment happens in the browser. See [portal privacy and behavior](docs/project/OFFICIAL_PORTAL.md). [Security and privacy guide](docs/security/security-privacy.en.md), [threat model](docs/security/THREAT_MODEL.md), [privacy policy](docs/legal/privacy.en.md).
 
 ## 10. Limitations
 Overwritten or trimmed data is lost. Fragmented files are not reassembled by the deep scan. Carved files are limited to 64 MiB. See the [disclaimer](docs/legal/disclaimer.en.md).

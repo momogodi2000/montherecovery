@@ -168,8 +168,8 @@ export function OfficialPortal({ en }: { en: boolean }) {
         </summary>
         <p>
           {t(
-            "Seuls le nom de l’application, sa version, le canal et la plateforme sont envoyés au portail. Aucun fichier ni résultat d’analyse. La récupération reste utilisable hors ligne.",
-            "Only the app name, version, channel and platform are sent to the portal. No files or scan results. Recovery remains available offline.",
+            "La recherche de mise à jour n’envoie au portail que le nom de l’application, sa version, le canal et la plateforme. Aucun fichier ni résultat d’analyse. La récupération reste utilisable hors ligne.",
+            "An update check sends the portal only the app name, version, channel and platform. No files or scan results. Recovery remains available offline.",
           )}
         </p>
         <label>
@@ -214,7 +214,7 @@ export function OfficialPortal({ en }: { en: boolean }) {
             {t("Téléchargements officiels", "Official downloads")}
           </button>
           <button onClick={() => void open("donate")}>
-            {t("Faire un don avec GeniusPay", "Donate with GeniusPay")}
+            {t("Faire un don", "Donate")}
           </button>
         </div>
         <p role="status">

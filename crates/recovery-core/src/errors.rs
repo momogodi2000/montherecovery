@@ -201,6 +201,42 @@ pub fn guidance(code: &str) -> Guidance {
             "Vérifiez la connexion et réessayez plus tard. La récupération fonctionne sans Internet.",
             "Check the connection and try again later. Recovery works without the Internet.",
         ),
+        "PORTAL_BUSY" => g(
+            "Le portail reçoit trop de demandes.",
+            "The portal is receiving too many requests.",
+            "Attendez une minute puis réessayez.",
+            "Wait a minute, then try again.",
+        ),
+        "PORTAL_CLOSED" => g(
+            "Ce service n’est pas disponible pour le moment.",
+            "This service is not available at the moment.",
+            "Réessayez plus tard ou passez par le site monthenetwork.com.",
+            "Try again later or use the website monthenetwork.com.",
+        ),
+        "PORTAL_REFUSED" => g(
+            "Le portail a refusé la demande.",
+            "The portal refused the request.",
+            "Vérifiez l’adresse électronique et les champs, puis réessayez.",
+            "Check the email address and the fields, then try again.",
+        ),
+        "DONATION_AMOUNT" => g(
+            "Ce montant n’est pas accepté.",
+            "This amount is not accepted.",
+            "En XAF ou XOF : de 200 à 500 000. En EUR : de 1 à 750.",
+            "In XAF or XOF: 200 to 500,000. In EUR: 1 to 750.",
+        ),
+        "DONATION_EXPIRED" => g(
+            "Cette tentative de don ne peut plus être reprise.",
+            "This donation attempt can no longer be resumed.",
+            "Vérifiez son état, puis commencez un nouveau don si rien n’a été débité.",
+            "Check its status, then start a new donation if nothing was charged.",
+        ),
+        "CHECKOUT_UNTRUSTED" => g(
+            "La page de paiement annoncée n’est pas reconnue et n’a pas été ouverte.",
+            "The announced checkout page is not recognised and was not opened.",
+            "Ne payez rien depuis cette demande et signalez le problème.",
+            "Pay nothing from this request and report the problem.",
+        ),
         "UPDATE_SIGNATURE" => g(
             "La signature de la mise à jour n’est pas reconnue.",
             "The update signature is not recognised.",

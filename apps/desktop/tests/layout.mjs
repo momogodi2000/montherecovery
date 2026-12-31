@@ -15,6 +15,7 @@ try {
     window.historyCalls = 0;
     window.checks = 0;
     window.installs = 0;
+    window.sent = [];
     window.saved = undefined;
     const callbacks = [];
     window.__TAURI_INTERNALS__ = {
@@ -50,6 +51,16 @@ try {
         if (cmd === "update_install") {
           window.installs++;
           return { v: 1, id, ok: true, data: null };
+        }
+        if (cmd.startsWith("donate_") || cmd.startsWith("support_")) {
+          window.sent.push(args.message);
+          const data = {
+            donate_create: { state: "en_cours", opened: true },
+            donate_status: { state: "recu" },
+            support_diagnostics: "Monthe Recovery test diagnostics",
+            support_send: { reference: "SUP-1", status: "open" },
+          }[cmd];
+          return { v: 1, id, ok: true, data };
         }
         if (cmd === "history") window.historyCalls++;
         if (cmd === "disk_health")
@@ -467,6 +478,31 @@ try {
     () => localStorage.getItem("montherecovery-official-updates") === "yes",
   );
   await automatic.uncheck();
+  // Donation and support send nothing before the person asks.
+  await page
+    .getByRole("button", { name: "Help and donate", exact: true })
+    .click();
+  assert.equal(await page.evaluate(() => window.sent.length), 0);
+  await button("Continue to payment").click();
+  await page.getByText(/Payment pending/).waitFor();
+  await button("Continue to payment").click();
+  await page.waitForFunction(() => window.sent.length === 2);
+  await button("Check the donation status").click();
+  await page.getByText(/Donation received/).waitFor();
+  const [first, retry] = await page.evaluate(() => window.sent);
+  assert.equal(first.params.id, retry.params.id);
+  assert.match(first.params.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]/);
+  assert.equal(first.params.amount, 1000);
+  assert.equal(first.params.country, "CM");
+  await page.getByLabel("Your email address").fill("someone@example.org");
+  await page.getByLabel("Subject").fill("Test subject");
+  await page.getByLabel("Message").fill("A message long enough.");
+  await page.getByLabel(/Attach technical information/).check();
+  await page.getByText("Monthe Recovery test diagnostics").waitFor();
+  await button("Send").click();
+  await page.getByText(/Reference : SUP-1/).waitFor();
+  const ticket = await page.evaluate(() => window.sent.at(-1));
+  assert.equal(ticket.params.diagnostics, "Monthe Recovery test diagnostics");
   for (const width of [1180, 820, 580, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     assert.equal(

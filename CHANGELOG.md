@@ -12,6 +12,7 @@
 
 ### Added
 - Progress text and elapsed time for long operations; examining a drive can be cancelled.
+- "Help and donate" page: donations (payment in the browser, status confirmed by the portal) and support requests with optional technical information shown before sending.
 - Update check against the official portal, signed manifest, verified and resumable download, confirmed installation.
 - Installer: refuses a downgrade, closes the running application on upgrade, updated privacy page.
 
