@@ -6,6 +6,14 @@
 #define AppExe "monthe-recovery.exe"
 #define Root "..\..\"
 #define App Root + "apps\desktop\src-tauri\target\release\"
+; The security page says so when this build is not signed.
+#ifdef Sign
+  #define UnsignedFr ""
+  #define UnsignedEn ""
+#else
+  #define UnsignedFr " et l'installateur n'est pas signé"
+  #define UnsignedEn " and the installer is not signed"
+#endif
 #define WebView2 "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 [Setup]
@@ -41,6 +49,10 @@ MinVersion=10.0.17763
 ; An upgrade closes the running application; its assistants end with it.
 CloseApplications=yes
 RestartApplications=no
+#ifdef Sign
+SignTool=monthesign
+SignedUninstaller=yes
+#endif
 LicenseFile={#Root}LICENSE
 SetupIconFile={#Root}apps\desktop\src-tauri\icons\Monthe.ico
 UninstallDisplayIcon={app}\{#AppExe}
@@ -63,8 +75,8 @@ fr.SecurityTitle=Avis de sécurité
 en.SecurityTitle=Security notice
 fr.SecurityDescription=À lire avant d'installer
 en.SecurityDescription=Read before installing
-fr.SecurityText=• La lecture d'un disque physique peut demander une élévation de droits (UAC).%n%n• Identifiez soigneusement vos supports.%n%n• N'écrivez pas sur le support à récupérer : exportez vers un autre disque physique.%n%n• Un fichier récupéré peut être malveillant.%n%n• Le formatage et l'effacement détruisent les données. L'effacement réel est désactivé (simulations seulement). Le formatage est réel pour les supports amovibles (USB, carte SD) : leurs fichiers sont perdus. Il n'a pas encore été validé sur du matériel réel.%n%n• Ce logiciel n'a pas fait l'objet d'un audit de sécurité indépendant et l'installateur n'est pas signé.
-en.SecurityText=• Reading a physical disk may require elevated rights (UAC).%n%n• Identify your drives carefully.%n%n• Do not write to the media you want to recover: export to another physical disk.%n%n• A recovered file may be malicious.%n%n• Formatting and erasure destroy data. Real erasure is disabled (simulations only). Formatting is real for removable media (USB, SD card): their files are lost. It has not yet been validated on real hardware.%n%n• This software has not had an independent security review and the installer is not signed.
+fr.SecurityText=• La lecture d'un disque physique peut demander une élévation de droits (UAC).%n%n• Identifiez soigneusement vos supports.%n%n• N'écrivez pas sur le support à récupérer : exportez vers un autre disque physique.%n%n• Un fichier récupéré peut être malveillant.%n%n• Le formatage et l'effacement détruisent les données. L'effacement réel est désactivé (simulations seulement). Le formatage est réel pour les supports amovibles (USB, carte SD) : leurs fichiers sont perdus. Il n'a pas encore été validé sur du matériel réel.%n%n• Ce logiciel n'a pas fait l'objet d'un audit de sécurité indépendant{#UnsignedFr}.
+en.SecurityText=• Reading a physical disk may require elevated rights (UAC).%n%n• Identify your drives carefully.%n%n• Do not write to the media you want to recover: export to another physical disk.%n%n• A recovered file may be malicious.%n%n• Formatting and erasure destroy data. Real erasure is disabled (simulations only). Formatting is real for removable media (USB, SD card): their files are lost. It has not yet been validated on real hardware.%n%n• This software has not had an independent security review{#UnsignedEn}.
 fr.TypeFull=Installation standard
 en.TypeFull=Typical installation
 fr.TypeCustom=Installation personnalisée

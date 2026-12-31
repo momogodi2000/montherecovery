@@ -2,8 +2,9 @@
 //! Donations and support requests, sent to the official portal only when the person
 //! asks. No credential is held here: the portal talks to its own providers.
 use crate::Result;
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
-use std::{io::Read, time::Duration};
+use std::{io::Read, path::Path, time::Duration};
 
 const API: &str = "https://monthenetwork.com/api/v1";
 const APP: &str = "montherecovery";
@@ -103,6 +104,78 @@ impl Donation {
     }
 }
 
+/// Portal limits for the files of one request.
+const MAX_FILES: usize = 2;
+const MAX_ATTACHED: u64 = 2 * 1024 * 1024;
+
+/// A file the person picked, read once so that what was listed is what is sent.
+#[derive(Clone)]
+pub(crate) struct Attachment {
+    pub id: u64,
+    pub name: String,
+    kind: &'static str,
+    data: Vec<u8>,
+}
+impl Attachment {
+    pub(crate) fn listed(&self) -> Value {
+        json!({"id":self.id,"name":self.name,"size":self.data.len()})
+    }
+}
+
+fn plain(text: &str) -> bool {
+    !text
+        .chars()
+        .any(|c| matches!(c, '\0'..='\x08' | '\x0b' | '\x0e'..='\x1f' | '\x7f'))
+}
+
+/// The accepted type, when the extension and the content agree.
+fn kind(name: &str, data: &[u8]) -> Option<&'static str> {
+    let extension = name.rsplit_once('.')?.1.to_ascii_lowercase();
+    match extension.as_str() {
+        "png" if data.starts_with(b"\x89PNG\r\n\x1a\n") => Some("image/png"),
+        "jpg" | "jpeg" if data.starts_with(&[0xff, 0xd8, 0xff]) => Some("image/jpeg"),
+        "pdf" if data.starts_with(b"%PDF-") => Some("application/pdf"),
+        // Text as the portal accepts it: UTF-8 without control characters.
+        "txt" | "log" if std::str::from_utf8(data).is_ok_and(plain) => Some("text/plain"),
+        _ => None,
+    }
+}
+
+/// Reads a picked file, within what the files already listed leave free.
+pub(crate) fn attach(id: u64, path: &Path, listed: &[Attachment]) -> Result<Attachment> {
+    if listed.len() >= MAX_FILES {
+        return Err("ATTACHMENT_COUNT");
+    }
+    let room = MAX_ATTACHED - listed.iter().map(|a| a.data.len() as u64).sum::<u64>();
+    // The name only: the folders it came from are never sent.
+    let full = path.file_name().ok_or("INVALID_PATH")?.to_string_lossy();
+    let mut name: Vec<char> = full.chars().filter(|c| !c.is_control()).collect();
+    if name.len() > 100 {
+        name.drain(..name.len() - 100);
+    }
+    let name: String = name.into_iter().collect();
+    let file = std::fs::File::open(path).map_err(|_| "INVALID_PATH")?;
+    if !file.metadata().map_err(|_| "INVALID_PATH")?.is_file() {
+        return Err("INVALID_PATH");
+    }
+    let mut data = Vec::new();
+    file.take(room + 1)
+        .read_to_end(&mut data)
+        .map_err(|_| "INVALID_PATH")?;
+    if data.len() as u64 > room {
+        return Err("ATTACHMENT_TOO_LARGE");
+    }
+    let kind = kind(&name, &data)
+        .filter(|_| !data.is_empty())
+        .ok_or("ATTACHMENT_TYPE")?;
+    Ok(Attachment {
+        id,
+        name,
+        kind,
+        data,
+    })
+}
+
 pub(crate) struct Ticket {
     pub id: String,
     pub category: String,
@@ -112,6 +185,7 @@ pub(crate) struct Ticket {
     pub message: String,
     pub diagnostics: Option<String>,
     pub locale: String,
+    pub attachments: Vec<Attachment>,
 }
 impl Ticket {
     fn body(&self) -> Result<Value> {
@@ -142,6 +216,17 @@ impl Ticket {
         }
         if let Some(text) = diagnostics {
             body["diagnostics"] = json!(text);
+        }
+        if !self.attachments.is_empty() {
+            let total: usize = self.attachments.iter().map(|a| a.data.len()).sum();
+            if self.attachments.len() > MAX_FILES || total as u64 > MAX_ATTACHED {
+                return Err("ATTACHMENT_TOO_LARGE");
+            }
+            body["attachments"] = self
+                .attachments
+                .iter()
+                .map(|a| json!({"name":a.name,"type":a.kind,"data":STANDARD.encode(&a.data)}))
+                .collect();
         }
         Ok(body)
     }
@@ -179,6 +264,8 @@ fn refusal(status: u16, body: &[u8]) -> &'static str {
         (503, _) | (404, "" | "NOT_FOUND") => "PORTAL_CLOSED",
         (409, _) => "DONATION_EXPIRED",
         (_, "INVALID_AMOUNT") => "DONATION_AMOUNT",
+        (_, "invalid_attachment") => "ATTACHMENT_REFUSED",
+        (413, _) | (_, "too_large") => "ATTACHMENT_TOO_LARGE",
         (400..=499, _) => INVALID,
         _ => UNAVAILABLE,
     }
@@ -190,7 +277,8 @@ fn call(path: &str, body: Option<&Value>) -> Result<Value> {
         .https_only(true)
         .max_redirects(0)
         .http_status_as_error(false)
-        .timeout_global(Some(Duration::from_secs(30)))
+        // Attached files make a request larger and slower to send.
+        .timeout_global(Some(Duration::from_secs(120)))
         .user_agent("Monthe-Recovery")
         .build()
         .into();
@@ -329,14 +417,64 @@ mod tests {
             message: "The scan stops early.".into(),
             diagnostics: None,
             locale: "en".into(),
+            attachments: vec![],
         };
         let body = t.body().unwrap();
         assert!(body.get("name").is_none() && body.get("diagnostics").is_none());
+        // The portal refuses unknown fields: nothing is added without a file.
+        assert!(body.get("attachments").is_none());
         assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
         t.message = "short".into();
         assert_eq!(t.body().unwrap_err(), INVALID);
         t.message = "x".repeat(5001);
         assert_eq!(t.body().unwrap_err(), INVALID);
+    }
+
+    #[test]
+    fn only_small_files_of_the_accepted_types_are_attached() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = |name: &str, data: &[u8]| {
+            let path = folder.path().join(name);
+            std::fs::write(&path, data).unwrap();
+            path
+        };
+        let log = attach(1, &file("error.log", b"code DEVICE_BUSY"), &[]).unwrap();
+        assert_eq!((log.name.as_str(), log.kind), ("error.log", "text/plain"));
+        let shot = file("shot.PNG", b"\x89PNG\r\n\x1a\nrest");
+        let shot = attach(2, &shot, std::slice::from_ref(&log)).unwrap();
+        assert_eq!(shot.kind, "image/png");
+        let third = file("third.txt", b"x");
+        assert_eq!(
+            attach(3, &third, &[log.clone(), shot]).err(),
+            Some("ATTACHMENT_COUNT")
+        );
+        for (name, data) in [
+            ("program.exe", &b"MZ"[..]),
+            ("fake.png", b"MZ"),
+            ("binary.txt", b"a\0b"),
+            ("colours.log", b"\x1b[31mred"),
+            ("empty.txt", b""),
+        ] {
+            assert_eq!(
+                attach(4, &file(name, data), &[]).err(),
+                Some("ATTACHMENT_TYPE"),
+                "{name}"
+            );
+        }
+        let half = file("half.txt", &vec![b'a'; MAX_ATTACHED as usize / 2 + 1]);
+        let first = attach(5, &half, &[]).unwrap();
+        assert_eq!(
+            attach(6, &half, std::slice::from_ref(&first)).err(),
+            Some("ATTACHMENT_TOO_LARGE")
+        );
+        assert_eq!(
+            refusal(400, br#"{"error":"invalid_attachment"}"#),
+            "ATTACHMENT_REFUSED"
+        );
+        assert_eq!(
+            refusal(400, br#"{"error":"too_large"}"#),
+            "ATTACHMENT_TOO_LARGE"
+        );
     }
 
     #[test]

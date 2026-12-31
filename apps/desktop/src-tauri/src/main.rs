@@ -114,6 +114,8 @@ pub(crate) struct Desktop {
     update: Mutex<Option<(update::Asset, Option<PathBuf>)>>,
     update_cancel: AtomicBool,
     updates: PathBuf,
+    /// Files picked for a support request. The interface only knows their names.
+    attachments: Mutex<Vec<service::Attachment>>,
 }
 #[derive(Deserialize)]
 struct Request {
@@ -160,6 +162,13 @@ enum Command {
         #[serde(default)]
         diagnostics: Option<String>,
         locale: String,
+        #[serde(default)]
+        attachments: Vec<u64>,
+    },
+    SupportAttach,
+    SupportFiles {
+        #[serde(default)]
+        remove: Option<u64>,
     },
     Unlock {
         disk: String,
@@ -593,6 +602,11 @@ impl Desktop {
             .store(signal, Ordering::Relaxed);
         Ok(Value::Null)
     }
+    fn support_files(&self, remove: Option<u64>) -> Result<Value> {
+        let mut listed = self.attachments.lock().map_err(|_| "BUSY")?;
+        listed.retain(|a| Some(a.id) != remove);
+        Ok(listed.iter().map(service::Attachment::listed).collect())
+    }
     fn process(&self, app: AppHandle, cmd: Command) -> Result<Value> {
         match cmd {
             Command::Unlock { disk } => self.unlock(disk),
@@ -645,16 +659,49 @@ impl Desktop {
                 message,
                 diagnostics,
                 locale,
-            } => service::send(&service::Ticket {
-                id,
-                category,
-                email,
-                name,
-                subject,
-                message,
-                diagnostics,
-                locale,
-            }),
+                attachments,
+            } => {
+                let chosen = {
+                    let listed = self.attachments.lock().map_err(|_| "BUSY")?;
+                    attachments
+                        .iter()
+                        .map(|id| listed.iter().find(|a| a.id == *id).cloned())
+                        .collect::<Option<Vec<_>>>()
+                        .ok_or("PORTAL_REFUSED")?
+                };
+                let sent = service::send(&service::Ticket {
+                    id,
+                    category,
+                    email,
+                    name,
+                    subject,
+                    message,
+                    diagnostics,
+                    locale,
+                    attachments: chosen,
+                })?;
+                self.attachments.lock().map_err(|_| "BUSY")?.clear();
+                Ok(sent)
+            }
+            Command::SupportAttach => {
+                if let Some(file) = app
+                    .dialog()
+                    .file()
+                    .add_filter(
+                        "PNG, JPEG, PDF, TXT",
+                        &["png", "jpg", "jpeg", "pdf", "txt", "log"],
+                    )
+                    .blocking_pick_file()
+                {
+                    let path = file.into_path().map_err(|_| "INVALID_PATH")?;
+                    let id = self.next.fetch_add(1, Ordering::Relaxed);
+                    let mut listed = self.attachments.lock().map_err(|_| "BUSY")?;
+                    let added = service::attach(id, &path, &listed)?;
+                    listed.push(added);
+                }
+                self.support_files(None)
+            }
+            Command::SupportFiles { remove } => self.support_files(remove),
             Command::OpenPortal { page } => {
                 portal::open(&page)?;
                 Ok(json!(null))
@@ -1014,6 +1061,7 @@ fn main() {
                 update: Mutex::default(),
                 update_cancel: AtomicBool::new(false),
                 updates: dir.join("updates"),
+                attachments: Mutex::new(Vec::new()),
             });
             Ok(())
         })

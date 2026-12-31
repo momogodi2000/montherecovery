@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, rpc } from "./api";
+import { formatBytes } from "./i18n";
+
+type Picked = { id: number; name: string; size: number };
 
 const COUNTRIES: [string, string, string, string][] = [
   ["CM", "XAF", "Cameroun", "Cameroon"],
@@ -235,6 +238,19 @@ function Support({ en }: { en: boolean }) {
   const [sending, setSending] = useState(false);
   const [reference, setReference] = useState("");
   const [error, setError] = useState<ApiError>();
+  const [files, setFiles] = useState<Picked[]>([]);
+  // The engine keeps the picked files: show them again after leaving the page.
+  async function listed(command: string, params?: object) {
+    setError(undefined);
+    try {
+      setFiles((await rpc<Picked[] | null>(command, params)) ?? []);
+    } catch (e) {
+      setError(failure(e));
+    }
+  }
+  useEffect(() => {
+    void listed("support_files");
+  }, []);
   const categories = [
     ["general", t("Question générale", "General question")],
     ["install", t("Installation", "Installation")],
@@ -268,6 +284,7 @@ function Support({ en }: { en: boolean }) {
       message: message.trim(),
       diagnostics,
       locale: en ? "en" : "fr",
+      attachments: files.map((file) => file.id),
     };
     const asked = JSON.stringify(request);
     if (pending?.asked !== asked) pending = { asked, id: uuid() };
@@ -284,6 +301,7 @@ function Support({ en }: { en: boolean }) {
       setSubject("");
       setMessage("");
       setDiagnostics(null);
+      setFiles([]);
     } catch (e) {
       setError(failure(e));
     } finally {
@@ -295,8 +313,8 @@ function Support({ en }: { en: boolean }) {
       <h3>{t("Contacter l’assistance", "Contact support")}</h3>
       <p>
         {t(
-          "Seuls les champs ci-dessous, la version et le système (Windows ou Linux) sont envoyés, quand vous cliquez sur Envoyer. Aucune pièce jointe.",
-          "Only the fields below, the version and the system (Windows or Linux) are sent, when you click Send. No attachments.",
+          "Seuls les champs ci-dessous, les fichiers que vous ajoutez, la version et le système (Windows ou Linux) sont envoyés, quand vous cliquez sur Envoyer.",
+          "Only the fields below, the files you add, the version and the system (Windows or Linux) are sent, when you click Send.",
         )}
       </p>
       <label>
@@ -360,6 +378,48 @@ function Support({ en }: { en: boolean }) {
         )}
       </label>
       {diagnostics !== null && <pre>{diagnostics}</pre>}
+      <p>
+        <strong>
+          {t(
+            "Ne joignez pas de fichiers récupérés ni de documents personnels.",
+            "Do not attach recovered files or personal documents.",
+          )}
+        </strong>{" "}
+        {t(
+          "Deux fichiers au maximum, 2 Mo au total : PNG, JPEG, PDF ou texte.",
+          "Two files at most, 2 MB in total: PNG, JPEG, PDF or text.",
+        )}
+      </p>
+      {files.length > 0 && (
+        <ul aria-label={t("Fichiers à envoyer", "Files to send")}>
+          {files.map((file) => (
+            <li key={file.id} className="row">
+              <span>
+                {file.name}, {formatBytes(file.size, en)}
+              </span>
+              <button
+                type="button"
+                disabled={sending}
+                aria-label={`${t("Retirer", "Remove")} ${file.name}`}
+                onClick={() =>
+                  void listed("support_files", { remove: file.id })
+                }
+              >
+                {t("Retirer", "Remove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="row buttons">
+        <button
+          type="button"
+          disabled={sending || files.length >= 2}
+          onClick={() => void listed("support_attach")}
+        >
+          {t("Ajouter un fichier…", "Add a file…")}
+        </button>
+      </div>
       <div className="row buttons">
         <button className="primary" disabled={sending}>
           {t("Envoyer", "Send")}

@@ -117,6 +117,6 @@ Pas d’effacement sûr réel, pas de clonage ni de restauration vers un disque 
 
 ## Aide et don
 
-La page « Aide et don » n’envoie un don ou une demande d’assistance que lorsque vous appuyez sur le bouton. Le paiement se fait dans votre navigateur ; « Vérifier l’état du don » demande au portail ce qui s’est réellement passé. Les informations techniques ne sont jointes que si vous cochez la case, et vous les lisez avant.
+La page « Aide et don » n’envoie un don ou une demande d’assistance que lorsque vous appuyez sur le bouton. Le paiement se fait dans votre navigateur ; « Vérifier l’état du don » demande au portail ce qui s’est réellement passé. Les informations techniques ne sont jointes que si vous cochez la case, et vous les lisez avant. Vous pouvez ajouter jusqu’à deux fichiers (PNG, JPEG, PDF ou texte, 2 Mo au total) ; n’ajoutez jamais de fichiers récupérés ou personnels.
 
 Contact : yvangodimomo@gmail.com · monthenetwork.com
