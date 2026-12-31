@@ -54,6 +54,15 @@ try {
         }
         if (cmd.startsWith("donate_") || cmd.startsWith("support_")) {
           window.sent.push(args.message);
+          if (cmd === "support_attach" || cmd === "support_files") {
+            window.files =
+              cmd === "support_attach"
+                ? [{ id: 7, name: "error.log", size: 120 }]
+                : args.message.params?.remove
+                  ? []
+                  : (window.files ?? []);
+            return { v: 1, id, ok: true, data: window.files };
+          }
           const data = {
             donate_create: { state: "en_cours", opened: true },
             donate_status: { state: "recu" },
@@ -482,7 +491,9 @@ try {
   await page
     .getByRole("button", { name: "Help and donate", exact: true })
     .click();
-  assert.equal(await page.evaluate(() => window.sent.length), 0);
+  // Opening the page only asks the engine for the list of picked files.
+  await page.waitForFunction(() => window.sent.length === 1);
+  await page.evaluate(() => (window.sent = []));
   await button("Continue to payment").click();
   await page.getByText(/Payment pending/).waitFor();
   await button("Continue to payment").click();
@@ -499,10 +510,13 @@ try {
   await page.getByLabel("Message").fill("A message long enough.");
   await page.getByLabel(/Attach technical information/).check();
   await page.getByText("Monthe Recovery test diagnostics").waitFor();
+  await button("Add a file…").click();
+  await page.getByText("error.log,").waitFor();
   await button("Send").click();
   await page.getByText(/Reference : SUP-1/).waitFor();
   const ticket = await page.evaluate(() => window.sent.at(-1));
   assert.equal(ticket.params.diagnostics, "Monthe Recovery test diagnostics");
+  assert.deepEqual(ticket.params.attachments, [7]);
   for (const width of [1180, 820, 580, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     assert.equal(

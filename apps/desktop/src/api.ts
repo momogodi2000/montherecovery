@@ -184,6 +184,8 @@ const BACKGROUND = [
   "donate_status",
   "support_diagnostics",
   "support_send",
+  "support_attach",
+  "support_files",
 ];
 export async function rpc<T>(cmd: string, params?: object): Promise<T> {
   const id = ++seq;

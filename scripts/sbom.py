@@ -26,7 +26,7 @@ def npm(lock):
             yield "npm", path.split("node_modules/")[-1], info["version"], info.get("license")
 
 
-def version():
+def app_version():
     path = os.path.join(ROOT, "apps", "desktop", "src-tauri", "tauri.conf.json")
     with open(path, encoding="utf-8") as file:
         return json.load(file)["version"]
@@ -51,7 +51,7 @@ def main():
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
         "version": 1,
-        "metadata": {"component": {"type": "application", "name": "monthe-recovery", "version": version()}},
+        "metadata": {"component": {"type": "application", "name": "monthe-recovery", "version": app_version()}},
         "components": [found[key] for key in sorted(found)],
     }
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)

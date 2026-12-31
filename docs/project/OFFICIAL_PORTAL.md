@@ -31,6 +31,8 @@ La page « Aide et don » envoie, seulement sur action de l'utilisateur, depuis 
   HTTPS sur le domaine accepté par le serveur ; seul le `GET` dit ce qui s'est passé.
 - `POST /api/v1/support/tickets`. Les informations techniques sont facultatives, affichées
   avant l'envoi, et limitées à la version, au système, à la langue et aux codes d'erreur.
+  Pièces jointes : au plus deux fichiers choisis par l'utilisateur, 2 Mo au total (PNG, JPEG,
+  PDF, texte), lus par le moteur ; le champ `attachments` est omis quand il n'y en a pas.
 
 Réglages publics fixés dans le code : adresse de l'API, identifiant `montherecovery`, canaux.
 Le prestataire de paiement est appelé uniquement par le serveur du portail. L'application

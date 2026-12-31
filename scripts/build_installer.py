@@ -6,6 +6,8 @@ usage: python scripts/build_installer.py [--skip-build] [--version X.Y.Z]
 import argparse, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
+import sign
+
 root = Path(__file__).resolve().parent.parent
 desktop = root / "apps" / "desktop"
 parser = argparse.ArgumentParser()
@@ -29,10 +31,22 @@ if not args.skip_build:
     subprocess.run(["cargo", "build", "--release", "--locked", "-p", "cli"], cwd=root, check=True)
     subprocess.run([shutil.which("npm"), "run", "tauri", "build", "--", "--no-bundle"], cwd=desktop, check=True)
 
+# Signed only when the publisher's certificate is configured (docs/CODE_SIGNING.md).
+signing = []
+if not args.capture and sign.configured():
+    release = desktop / "src-tauri" / "target" / "release"
+    sign.sign([release / f"{name}.exe" for name in
+               ("monthe-recovery", "monthe-reader", "monthe-formatter", "monthe-preview")]
+              + [root / "target" / "release" / "monthe.exe"])
+    # Inno Setup signs the installer and uninstaller through the same script; $q is its quote.
+    signing = ["/DSign", f"/Smonthesign=$q{sys.executable}$q $q{root / 'scripts' / 'sign.py'}$q $f"]
+else:
+    print("Unsigned build: no certificate configured.")
+
 with tempfile.TemporaryDirectory() as images:
     subprocess.run([sys.executable, str(root / "scripts" / "installer_images.py"), images], check=True)
     subprocess.run(
-        [iscc, "/Qp", f"/DAppVersion={version}", f"/DImages={images}",
+        [iscc, "/Qp", f"/DAppVersion={version}", f"/DImages={images}", *signing,
          *(["/DCapture", f"/O{args.capture}"] if args.capture else []),
          str(root / "installer" / "windows" / "monthe.iss")],
         check=True,

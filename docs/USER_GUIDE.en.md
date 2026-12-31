@@ -117,6 +117,6 @@ No real secure erasure, no cloning or restoring to a physical disk, no RAID, mac
 
 ## Help and donate
 
-The "Help and donate" page sends a donation or a support request only when you press the button. Payment happens in your browser; "Check the donation status" asks the portal what really happened. Technical information is attached only if you tick the box, and you read it first.
+The "Help and donate" page sends a donation or a support request only when you press the button. Payment happens in your browser; "Check the donation status" asks the portal what really happened. Technical information is attached only if you tick the box, and you read it first. You may add up to two files (PNG, JPEG, PDF or text, 2 MB in total); never add recovered or personal files.
 
 Contact: yvangodimomo@gmail.com · monthenetwork.com

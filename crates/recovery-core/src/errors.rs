@@ -237,6 +237,30 @@ pub fn guidance(code: &str) -> Guidance {
             "Ne payez rien depuis cette demande et signalez le problème.",
             "Pay nothing from this request and report the problem.",
         ),
+        "ATTACHMENT_TYPE" => g(
+            "Ce fichier n’est pas d’un type accepté.",
+            "This file is not of an accepted type.",
+            "Choisissez une image PNG ou JPEG, un PDF ou un texte (.txt, .log).",
+            "Choose a PNG or JPEG image, a PDF or a text file (.txt, .log).",
+        ),
+        "ATTACHMENT_TOO_LARGE" => g(
+            "Les pièces jointes dépassent 2 Mo.",
+            "The attachments exceed 2 MB.",
+            "Retirez un fichier ou choisissez-en un plus petit.",
+            "Remove a file or choose a smaller one.",
+        ),
+        "ATTACHMENT_COUNT" => g(
+            "Deux pièces jointes au maximum.",
+            "Two attachments at most.",
+            "Retirez-en une avant d’en ajouter une autre.",
+            "Remove one before adding another.",
+        ),
+        "ATTACHMENT_REFUSED" => g(
+            "Le portail a refusé une pièce jointe.",
+            "The portal refused an attachment.",
+            "Retirez les pièces jointes puis renvoyez la demande.",
+            "Remove the attachments and send the request again.",
+        ),
         "UPDATE_SIGNATURE" => g(
             "La signature de la mise à jour n’est pas reconnue.",
             "The update signature is not recognised.",

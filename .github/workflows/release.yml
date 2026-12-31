@@ -23,7 +23,12 @@ jobs:
         shell: pwsh
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - run: python -m pip install pillow
+      # Signs only when the repository holds a certificate; see docs/CODE_SIGNING.md.
       - run: python scripts/build_installer.py
+        env:
+          MONTHE_SIGN_PFX_BASE64: ${{ secrets.MONTHE_SIGN_PFX_BASE64 }}
+          MONTHE_SIGN_PFX_PASSWORD: ${{ secrets.MONTHE_SIGN_PFX_PASSWORD }}
+          MONTHE_SIGN_THUMBPRINT: ${{ vars.MONTHE_SIGN_THUMBPRINT }}
       - name: Install, upgrade and uninstall
         shell: powershell
         run: ./fixtures/installer_test.ps1 -Setup (Get-Item dist-release/*-setup.exe).FullName
