@@ -212,3 +212,7 @@ Restera non vérifiable ici et sera écrit comme tel : formatage d'une vraie cl�
 ## Maintenance locale — budget disque Rust — 29 décembre 2026
 
 Codex, tâche demandée par le propriétaire, distincte des sprints fonctionnels : profils dev économes en disque et consignes persistantes. Aucun code métier, base, dépendance ou profil release modifié. Vérification : cargo metadata --offline --frozen --no-deps --format-version 1 réussi dans les trois workspaces ; analyse TOML confirmant que seuls debug/incremental du profil dev changent ; SHA-256 des trois Cargo.lock inchangés ; git diff --check réussi dans les deux dépôts. Aucun build complet, test applicatif ni nettoyage lancé ; aucune mesure de gain sur les futures compilations. Les validations fonctionnelles des sprints ne sont pas clôturées par cette maintenance. Travail local, sans publication distante.
+
+## Portail officiel — 31 décembre 2026
+En cours : intégration demandée par le propriétaire du portail monthenetwork.com pour les téléchargements, vérifications de mises à jour facultatives et dons GeniusPay côté serveur. Cette demande autorise uniquement ces appels réseau ; récupération hors ligne et données locales préservées. Fichiers : interface desktop, commande d’ouverture du portail, CSP, documentation. Aucun test sur disque physique. Validation et limites à compléter.
+
