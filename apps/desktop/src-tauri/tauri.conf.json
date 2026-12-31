@@ -1,6 +1,6 @@
 {
   "productName": "Monthe Recovery",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "identifier": "com.monthenetwork.recovery",
   "build": {
     "beforeBuildCommand": "npm run build",
@@ -27,11 +27,23 @@
       "icons/Icone.png"
     ],
     "licenseFile": "../../../LICENSE",
-    "shortDescription": "Récupération de données et diagnostic de supports",
+    "publisher": "ETS MONTHE NETWORK",
+    "homepage": "https://monthenetwork.com",
+    "copyright": "\u00a9 ING. MOMO GODI YVAN",
+    "category": "Utility",
+    "longDescription": "R\u00e9cup\u00e9ration de donn\u00e9es hors ligne et diagnostic de supports.\nOffline data recovery and drive diagnosis.",
+    "shortDescription": "R\u00e9cup\u00e9ration de donn\u00e9es et diagnostic de supports",
     "linux": {
       "deb": {
-        "depends": ["pkexec | policykit-1"],
-        "recommends": ["dosfstools", "exfatprogs", "e2fsprogs"],
+        "depends": [
+          "pkexec | policykit-1"
+        ],
+        "recommends": [
+          "dosfstools",
+          "exfatprogs",
+          "e2fsprogs",
+          "xdg-utils"
+        ],
         "files": {
           "/usr/lib/monthe-recovery/monthe-reader": "target/release/monthe-reader",
           "/usr/lib/monthe-recovery/monthe-formatter": "target/release/monthe-formatter",

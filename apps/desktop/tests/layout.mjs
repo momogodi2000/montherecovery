@@ -13,6 +13,8 @@ try {
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => {
     window.historyCalls = 0;
+    window.checks = 0;
+    window.installs = 0;
     window.saved = undefined;
     const callbacks = [];
     window.__TAURI_INTERNALS__ = {
@@ -25,6 +27,30 @@ try {
           return 1;
         }
         const { id, cmd } = args.message;
+        if (cmd === "update_check") {
+          window.checks++;
+          return {
+            v: 1,
+            id,
+            ok: true,
+            data: {
+              available: true,
+              update_available: true,
+              version: "9.0.0",
+              notes: "Test release",
+              mandatory: false,
+              verified: true,
+              name: "setup.exe",
+              size: 7000000,
+            },
+          };
+        }
+        if (cmd === "update_download")
+          return { v: 1, id, ok: true, data: null };
+        if (cmd === "update_install") {
+          window.installs++;
+          return { v: 1, id, ok: true, data: null };
+        }
         if (cmd === "history") window.historyCalls++;
         if (cmd === "disk_health")
           return { v: 1, id, ok: true, data: "healthy" };
@@ -415,6 +441,43 @@ try {
   await page.waitForFunction(() => window.query.deleted === true);
   if (process.env.SCREENSHOTS)
     await page.screenshot({ path: process.env.SCREENSHOTS + "/explorer.png" });
+  // Portal checks are opt-in; the engine does the network work and verification.
+  assert.equal(await page.evaluate(() => window.checks), 0);
+  await page
+    .getByText("Updates and support, ETS MONTHE NETWORK", { exact: true })
+    .click();
+  await button("Check for updates").click();
+  await page.getByText("Update available: 9.0.0", { exact: true }).waitFor();
+  await page.getByText(/Signature verified/).waitFor();
+  assert.equal(await page.evaluate(() => window.checks), 1);
+  await button("Download").click();
+  await button("Install…").waitFor();
+  // Nothing installs without the person's agreement.
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await button("Install…").click();
+  assert.equal(await page.evaluate(() => window.installs), 0);
+  page.once("dialog", (dialog) => dialog.accept());
+  await button("Install…").click();
+  await page.waitForFunction(() => window.installs === 1);
+  const automatic = page.getByLabel(
+    "Check automatically (at start, then every 6 hours)",
+  );
+  await automatic.check();
+  await page.waitForFunction(
+    () => localStorage.getItem("montherecovery-official-updates") === "yes",
+  );
+  await automatic.uncheck();
+  for (const width of [1180, 820, 580, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+  if (process.env.SCREENSHOTS)
+    await page.screenshot({
+      path: process.env.SCREENSHOTS + "/official-portal.png",
+    });
   console.log(
     "explorer, 5 widths, keyboard activation, names, EXT4 advice, language switch, simulation gate passed",
   );

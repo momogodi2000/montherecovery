@@ -4,7 +4,8 @@ exclude = ["tmp/baseline/monthe-core"]
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
+authors = ["Momo Godi Yvan"]
 edition = "2021"
 license = "GPL-3.0-or-later"
 

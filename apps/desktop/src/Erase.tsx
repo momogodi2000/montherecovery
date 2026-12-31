@@ -9,10 +9,12 @@ export function Erase({
   source,
   t,
   en,
+  format,
 }: {
   source: Source;
   t: T;
   en: boolean;
+  format: () => void;
 }) {
   const [plan, setPlan] = useState<ErasePlan>();
   const [phrase, type] = useState("");
@@ -67,6 +69,19 @@ export function Erase({
           </ul>
         </dd>
       </dl>
+      {source.disk && (
+        <div className="note">
+          <p>
+            {t(
+              "Cette page est une simulation : elle n’efface rien et ne fait pas de formatage bas niveau. Pour remettre à neuf le système de fichiers d’une clé USB ou d’une carte SD, utilisez le formatage (les fichiers sont perdus).",
+              "This page is a simulation: it erases nothing and does no low-level format. To give a USB key or SD card a new file system, use formatting (its files are lost).",
+            )}
+          </p>
+          <button onClick={format}>
+            {t("Formater un support amovible", "Format a removable drive")}
+          </button>
+        </div>
+      )}
       {plan.refusals.length > 0 ? (
         <div className="alert" role="alert">
           <CircleAlert />

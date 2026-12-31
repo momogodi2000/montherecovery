@@ -1,9 +1,9 @@
 # Politique de confidentialité
 
-> Version 1.0 · 2026-12-26 · À faire relire par un juriste avant toute publication officielle. Aucune relecture juridique n’a eu lieu.
+> Version 1.1 · 2026-12-31 · À faire relire par un juriste avant toute publication officielle. Aucune relecture juridique n’a eu lieu.
 
 ## Résumé
-Monthe Recovery fonctionne hors ligne, sans compte et sans télémétrie. Le code de l’application n’ouvre aucune connexion réseau. L’interface est affichée par un composant système (Microsoft Edge WebView2 sous Windows, WebKitGTK sous Linux) soumis aux règles de son éditeur.
+Monthe Recovery fonctionne hors ligne, sans compte et sans télémétrie. La récupération n’ouvre aucune connexion réseau. Les nouveaux builds peuvent contacter https://monthenetwork.com pour vérifier les versions, manuellement ou après activation des vérifications automatiques. La requête contient seulement le nom de l’application, sa version, la plateforme et le canal ; le serveur reçoit aussi les métadonnées de connexion habituelles, dont l’adresse IP. Aucun fichier, identifiant de support, résultat d’analyse ou diagnostic n’est envoyé. Les préférences de mise à jour restent dans la WebView locale ; un paquet de mise à jour téléchargé reste dans le dossier de données de l’application, sous `updates`. Les dons ouvrent le portail officiel dans le navigateur ; GeniusPay traite le paiement et le portail conserve référence, montant, devise, application et état. Aucun secret de paiement n’est stocké dans l’application. L’interface est affichée par un composant système (Microsoft Edge WebView2 sous Windows, WebKitGTK sous Linux) soumis aux règles de son éditeur.
 
 ## Données conservées sur l’ordinateur
 | Donnée | Contenu | Emplacement Windows | Emplacement Linux | Durée |

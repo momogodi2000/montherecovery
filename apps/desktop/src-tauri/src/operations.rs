@@ -56,6 +56,7 @@ impl Desktop {
         let unlocked = self.unlocked.lock().map_err(|_| "BUSY")?.clone();
         let input = match unlocked
             .filter(|a| source.input.strip_prefix("disk:") == Some(a.disk.id.as_str()))
+            .filter(|a| a.source.alive())
         {
             Some(active) => {
                 RecoverySource::from_verified_device(active.disk.clone(), Box::new(active))

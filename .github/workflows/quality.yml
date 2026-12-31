@@ -7,6 +7,9 @@ on:
     - cron: "0 4 * * 1"
 permissions:
   contents: read
+env:
+  # Public key (not a secret) that packaged builds trust for update manifests.
+  MONTHE_UPDATE_PUBKEY: ${{ vars.MONTHE_UPDATE_PUBKEY }}
 jobs:
   rust:
     strategy:

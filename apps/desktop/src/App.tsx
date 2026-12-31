@@ -9,6 +9,7 @@ import { ErrorPanel } from "./ErrorPanel";
 import { Erase } from "./Erase";
 import { Migration } from "./Migration";
 import { About } from "./About";
+import { OfficialPortal } from "./OfficialPortal";
 import { HistoryActions } from "./History";
 import { Home } from "./Home";
 import { Drives } from "./Drives";
@@ -44,6 +45,8 @@ import {
 import {
   rpc,
   ApiError,
+  watchCommands,
+  CANCELLABLE,
   type Progress,
   type Settings,
   type Source,
@@ -74,6 +77,16 @@ function App() {
   const [notice, notify] = useState("");
   const [imaged, setImaged] = useState<ImageResult>();
   const [advance, move] = useState<Progress>();
+  // What is running and for how long, so that a wait never looks like a freeze.
+  const [running, setRunning] = useState("");
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => watchCommands(setRunning), []);
+  useEffect(() => {
+    setSeconds(0);
+    if (!busy) return;
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
   const [types, restrict] = useState<string[]>([]);
   const [health, setHealth] = useState<Record<string, string>>({});
   const [settings, configure] = useState<Settings>();
@@ -168,6 +181,7 @@ function App() {
   };
   async function task(fn: () => Promise<void>) {
     wait(true);
+    setRunning("");
     move(undefined);
     fail(undefined);
     notify("");
@@ -345,23 +359,41 @@ function App() {
     go(target);
     task(() => pick(d));
   }
+  /** A drive that needs permission again is unlocked, then the action runs once. */
+  async function withAccess<R>(run: (sourceId: number) => Promise<R>) {
+    if (!source) throw new ApiError("UNKNOWN_SOURCE");
+    try {
+      return await run(source.id);
+    } catch (e) {
+      if (
+        !(e instanceof ApiError) ||
+        e.code !== "ACCESS_DENIED" ||
+        !source.disk
+      )
+        throw e;
+      const again = await rpc<Source>("unlock", { disk: source.disk });
+      setSource(again);
+      return run(again.id);
+    }
+  }
   async function start(mode: string, prior?: number) {
     if (!source) return;
-    const id = await rpc<number>(prior ? "resume_job" : "start_scan", {
-      source_id: source.id,
-      ...(prior
-        ? { job_id: prior }
-        : { mode, types: mode === "deep" ? types : [] }),
-    });
+    const id = await withAccess((source_id) =>
+      rpc<number>(prior ? "resume_job" : "start_scan", {
+        source_id,
+        ...(prior
+          ? { job_id: prior }
+          : { mode, types: mode === "deep" ? types : [] }),
+      }),
+    );
     focus(id);
     setResume(undefined);
     await refresh();
   }
   async function image(resume: boolean) {
-    const result = await rpc<ImageResult | null>("image", {
-      source_id: source?.id,
-      resume,
-    });
+    const result = await withAccess((source_id) =>
+      rpc<ImageResult | null>("image", { source_id, resume }),
+    );
     setImaged(result ?? undefined);
     if (result)
       notify(
@@ -584,21 +616,32 @@ function App() {
         <small>
           Monthe Recovery
           <br />
-          {t("Version 0.4.0, préversion", "Version 0.4.0, pre-release")}
+          {t("Version 0.5.0, préversion", "Version 0.5.0, pre-release")}
         </small>
       </nav>
       <main aria-busy={busy}>
+        <OfficialPortal en={en} />
         {busy && (
           <div className="note" role="status">
             <span>
-              {t("Opération en cours…", "Working…")}{" "}
+              {running === "format_drive"
+                ? t(
+                    "Formatage en cours. Ne débranchez pas le support.",
+                    "Formatting. Do not unplug the drive.",
+                  )
+                : running === "probe" || running === "unlock"
+                  ? t("Examen du support…", "Examining the drive…")
+                  : t("Opération en cours…", "Working…")}{" "}
               {advance &&
-                `${Math.floor((advance.bytes_done * 100) / (advance.bytes_total || 1))} %`}
+                `${Math.floor((advance.bytes_done * 100) / (advance.bytes_total || 1))} %`}{" "}
+              <span aria-hidden="true">{seconds > 2 && `${seconds} s`}</span>
             </span>
-            <button onClick={() => rpc("cancel").catch(handle)}>
-              <Square />
-              {t("Annuler l’opération", "Cancel operation")}
-            </button>
+            {CANCELLABLE.includes(running) && (
+              <button onClick={() => rpc("cancel").catch(handle)}>
+                <Square />
+                {t("Annuler l’opération", "Cancel operation")}
+              </button>
+            )}
           </div>
         )}
         <fieldset disabled={busy}>
@@ -738,7 +781,12 @@ function App() {
                   </p>
                   {page === "erase" ? (
                     <>
-                      <Erase source={source} t={t} en={en} />
+                      <Erase
+                        source={source}
+                        t={t}
+                        en={en}
+                        format={() => go("manage")}
+                      />
                     </>
                   ) : (
                     <div className="row buttons">

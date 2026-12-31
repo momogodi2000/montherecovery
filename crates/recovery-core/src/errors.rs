@@ -15,6 +15,7 @@ pub fn code(error: &BlockError) -> &'static str {
             ErrorKind::AlreadyExists => "EXISTS",
             ErrorKind::NotFound => "DEVICE_GONE",
             ErrorKind::StorageFull => "NO_SPACE",
+            ErrorKind::TimedOut => "DEVICE_TIMEOUT",
             _ => "IO_ERROR",
         },
     }
@@ -83,8 +84,8 @@ pub fn guidance(code: &str) -> Guidance {
         "ACCESS_DENIED" => g(
             "Droits insuffisants.",
             "Insufficient rights.",
-            "Relancez l’opération et acceptez la demande d’élévation, ou utilisez une image RAW.",
-            "Run again and accept the elevation prompt, or use a RAW image.",
+            "Choisissez de nouveau le support et acceptez la demande d’autorisation, ou utilisez une image RAW.",
+            "Choose the drive again and accept the permission request, or use a RAW image.",
         ),
         "ELEVATION_REFUSED" => g(
             "La demande d’autorisation a été refusée ou fermée.",
@@ -137,14 +138,14 @@ pub fn guidance(code: &str) -> Guidance {
         "NO_DRIVE_LETTER" => g(
             "Ce support n’a pas de lettre de lecteur.",
             "This drive has no drive letter.",
-            "Attribuez-lui une lettre dans la Gestion des disques de Windows, puis actualisez.",
-            "Give it a letter in Windows Disk Management, then refresh.",
+            "Ouvrez la Gestion des disques de Windows (diskmgmt.msc). S'il y a une partition, attribuez-lui une lettre ; si le support est « non alloué », créez un nouveau volume simple. Puis actualisez.",
+            "Open Windows Disk Management (diskmgmt.msc). If there is a partition, give it a letter; if the drive is \"unallocated\", create a new simple volume. Then refresh.",
         ),
         "SEVERAL_VOLUMES" => g(
             "Ce support contient plusieurs volumes.",
             "This drive holds several volumes.",
-            "Cette version formate seulement les supports à un volume.",
-            "This version only formats single-volume drives.",
+            "Cette version formate seulement les supports à un volume (une clé d’installation en a souvent plusieurs). Après avoir récupéré vos fichiers, supprimez les partitions dans la Gestion des disques, créez un seul volume, puis actualisez.",
+            "This version only formats single-volume drives (an installation key often has several). After recovering your files, delete the partitions in Disk Management, create one volume, then refresh.",
         ),
         "VOLUME_MOUNTED" => g(
             "Le volume est monté.",
@@ -175,6 +176,42 @@ pub fn guidance(code: &str) -> Guidance {
             "Formatting did not complete.",
             "Ne débranchez pas pendant l’opération. Vérifiez qu’aucun programme n’utilise le support, puis réessayez.",
             "Do not unplug during the operation. Check that no program uses the drive, then try again.",
+        ),
+        "DEVICE_TIMEOUT" => g(
+            "Le support ne répond pas à temps.",
+            "The drive does not answer in time.",
+            "Débranchez puis rebranchez le support, fermez les autres outils de disque, puis réessayez. S'il contient des fichiers importants, évitez d'insister.",
+            "Unplug the drive and plug it back, close other disk tools, then try again. If it holds important files, do not keep trying.",
+        ),
+        "FORMAT_TIMEOUT" => g(
+            "Le formatage n’a pas répondu en 10 minutes et a été arrêté.",
+            "Formatting did not answer within 10 minutes and was stopped.",
+            "Débranchez puis rebranchez le support et vérifiez-le dans le système. Il est peut-être défectueux ou protégé par un interrupteur.",
+            "Unplug the drive, plug it back and check it in the system. It may be faulty or locked by a switch.",
+        ),
+        "CANCELLED" => g(
+            "Opération annulée.",
+            "Operation cancelled.",
+            "Rien n’a été modifié sur la source.",
+            "Nothing was changed on the source.",
+        ),
+        "PORTAL_UNAVAILABLE" => g(
+            "Le portail officiel ne répond pas.",
+            "The official portal does not answer.",
+            "Vérifiez la connexion et réessayez plus tard. La récupération fonctionne sans Internet.",
+            "Check the connection and try again later. Recovery works without the Internet.",
+        ),
+        "UPDATE_SIGNATURE" => g(
+            "La signature de la mise à jour n’est pas reconnue.",
+            "The update signature is not recognised.",
+            "N’installez rien depuis cette annonce. Passez par les téléchargements officiels et signalez le problème.",
+            "Install nothing from this announcement. Use the official downloads and report the problem.",
+        ),
+        "UPDATE_CORRUPT" => g(
+            "Le fichier téléchargé ne correspond pas à la version annoncée.",
+            "The downloaded file does not match the announced release.",
+            "Il n’a pas été conservé. Relancez le téléchargement.",
+            "It was not kept. Download it again.",
         ),
         "DEVICE_GONE" => g(
             "Support retiré ou indisponible.",

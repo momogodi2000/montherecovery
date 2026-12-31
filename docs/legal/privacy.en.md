@@ -1,9 +1,9 @@
 # Privacy policy
 
-> Version 1.0 · 2026-12-26 · Requires review by a lawyer before official publication. No legal review has taken place.
+> Version 1.1 · 2026-12-31 · Requires review by a lawyer before official publication. No legal review has taken place.
 
 ## Summary
-Monthe Recovery works offline, without an account and without telemetry. The application code opens no network connection. The interface is displayed by a system component (Microsoft Edge WebView2 on Windows, WebKitGTK on Linux) governed by its vendor's rules.
+Monthe Recovery works offline, without an account and without telemetry. Recovery opens no network connection. New builds optionally contact https://monthenetwork.com to check versions, manually or after you enable automatic checks. Requests contain only app name, version, platform and release channel; the server also receives normal connection metadata such as IP address. No file, drive identity, scan result or diagnostic is uploaded. Update preferences are stored in the local WebView; a downloaded update package stays in the application data folder, under `updates`. Donations open the official portal in your browser; GeniusPay handles checkout and the portal retains payment references, amount, currency, application and status. No payment secret is stored in the recovery app. The interface is displayed by a system component (Microsoft Edge WebView2 on Windows, WebKitGTK on Linux) governed by its vendor's rules.
 
 ## Data kept on the computer
 | Data | Content | Windows location | Linux location | Retention |

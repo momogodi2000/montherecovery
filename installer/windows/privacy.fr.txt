@@ -1,6 +1,6 @@
 ﻿CONFIDENTIALITÉ
 
-Monthe Recovery fonctionne hors ligne, sans compte et sans télémétrie. L'application n'envoie aucune donnée sur le réseau. L'affichage utilise le composant Microsoft Edge WebView2 de Windows, soumis aux règles de confidentialité de Microsoft.
+Monthe Recovery fonctionne hors ligne, sans compte et sans télémétrie. L'application n'utilise le réseau que si vous lui demandez de rechercher des mises à jour (la recherche automatique est désactivée tant que vous ne l'activez pas) : le portail officiel monthenetwork.com reçoit alors le nom de l'application, sa version, la plateforme et le canal, avec les informations réseau habituelles. Aucun fichier, nom de support ou résultat d'analyse n'est envoyé. L'affichage utilise le composant Microsoft Edge WebView2 de Windows, soumis aux règles de confidentialité de Microsoft.
 
 Restent sur cet ordinateur :
 - l'historique des analyses (noms, tailles et empreintes des fichiers trouvés, identité de la source), dans %LOCALAPPDATA%\MontheRecovery ;

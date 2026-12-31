@@ -152,10 +152,7 @@ impl Backend for Removable {
 
 #[cfg(windows)]
 fn write_filesystem(disk: &Disk, fs: Filesystem, label: &str) -> Result<(), &'static str> {
-    use std::{
-        os::windows::process::CommandExt,
-        process::{Command, Stdio},
-    };
+    use std::{os::windows::process::CommandExt, process::Command};
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let (drive, bytes) = letter(disk)?;
     let name = match fs {
@@ -166,18 +163,19 @@ fn write_filesystem(disk: &Disk, fs: Filesystem, label: &str) -> Result<(), &'st
         Filesystem::Ext4 => return Err("UNSUPPORTED_FEATURE"),
     };
     let system = monthe_platform::system_directory().ok_or("FORMAT_FAILED")?;
-    let done = Command::new(system.join("format.com"))
+    // Say "another program is using it" instead of a formatter that fails without a word.
+    // Nothing is forced: the person closes the program and tries again.
+    if monthe_platform::volume_in_use(&drive).map_err(|_| "ACCESS_DENIED")? {
+        return Err("DEVICE_BUSY");
+    }
+    let mut command = Command::new(system.join("format.com"));
+    command
         .arg(drive)
         .arg(format!("/FS:{name}"))
         .arg(format!("/V:{label}"))
         .args(["/Q", "/Y"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .status()
-        .map_err(|_| "FORMAT_FAILED")?;
-    done.success().then_some(()).ok_or("FORMAT_FAILED")
+        .creation_flags(CREATE_NO_WINDOW);
+    crate::format::finish(&mut command, crate::format::FORMAT_LIMIT)
 }
 
 #[cfg(target_os = "linux")]

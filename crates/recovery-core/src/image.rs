@@ -221,7 +221,7 @@ fn capture(
                     if matches!(
                         e.kind(),
                         std::io::ErrorKind::Other | std::io::ErrorKind::InvalidData
-                    ) || matches!(e.raw_os_error(), Some(5 | 23 | 1117)) =>
+                    ) || matches!(e.raw_os_error(), Some(5 | 23 | 27 | 483 | 1117)) =>
                 {
                     failures += 1;
                     None

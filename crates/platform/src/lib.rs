@@ -159,7 +159,9 @@ pub struct PartitionInfo {
     pub mounts: Vec<String>,
 }
 
+mod timeout;
 mod volumes;
+pub use timeout::bounded;
 pub use volumes::{disk_details, volume_details, DiskDetail, VolumeDetail};
 mod hotplug;
 mod smart;
@@ -167,9 +169,18 @@ pub use hotplug::watch_drives;
 pub use smart::{smart, Smart, Status};
 
 #[cfg(windows)]
-mod windows_inventory;
+mod windows_disk;
 #[cfg(windows)]
-pub use windows_inventory::inventory;
+pub use windows_disk::{physical_disk, volume_in_use};
+#[cfg(windows)]
+mod windows_inventory;
+/// A failing medium can make the storage service answer very late or never.
+#[cfg(windows)]
+pub fn inventory() -> std::io::Result<Vec<Disk>> {
+    bounded(INVENTORY_WAIT, windows_inventory::inventory)?
+}
+#[cfg(windows)]
+const INVENTORY_WAIT: std::time::Duration = std::time::Duration::from_secs(40);
 
 #[cfg(target_os = "linux")]
 mod linux_inventory;

@@ -90,6 +90,10 @@ pub struct Remote<T> {
     identity: Identity,
 }
 impl<T: Read + Write> Remote<T> {
+    /// False once the assistant stopped answering: it must be started again.
+    pub fn alive(&self) -> bool {
+        self.client.lock().is_ok_and(|c| !c.failed)
+    }
     pub fn close(self) -> Result<Client<T>> {
         let mut client = self.client.into_inner().map_err(|_| Error::Disconnected)?;
         if !matches!(client.call(Command::Close, Empty {})?, Answer::Closed) {
@@ -113,11 +117,13 @@ impl<T: Read + Write> BlockSource for Remote<T> {
             .map_err(|_| BlockError::Invalid("DEVICE_GONE"))?;
         for chunk in buf.chunks_mut(MAX_DATA) {
             client.read(offset, chunk).map_err(|e| {
-                BlockError::Invalid(match e {
-                    Error::IdentityChanged => "IDENTITY_CHANGED",
-                    Error::AccessDenied => "ACCESS_DENIED",
-                    _ => "DEVICE_GONE",
-                })
+                match e {
+                    Error::IdentityChanged => BlockError::Invalid("IDENTITY_CHANGED"),
+                    Error::AccessDenied => BlockError::Invalid("ACCESS_DENIED"),
+                    // A read error stays an I/O error: scans and imaging skip it.
+                    Error::ReadError => BlockError::Io(std::io::Error::other("read error")),
+                    _ => BlockError::Invalid("DEVICE_GONE"),
+                }
             })?;
             offset += chunk.len() as u64;
         }

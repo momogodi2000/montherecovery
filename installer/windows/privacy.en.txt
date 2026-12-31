@@ -1,6 +1,6 @@
 ﻿PRIVACY
 
-Monthe Recovery works offline, without an account and without telemetry. The application sends no data over the network. The interface is displayed by the Windows Microsoft Edge WebView2 component, which is subject to Microsoft's privacy rules.
+Monthe Recovery works offline, without an account and without telemetry. It uses the network only if you ask it to check for updates (automatic checks are off until you turn them on): the official portal monthenetwork.com then receives the application name, version, platform and channel, with the usual network information. No file, drive name or scan result is sent. The interface is displayed by the Windows Microsoft Edge WebView2 component, which is subject to Microsoft's privacy rules.
 
 These stay on this computer:
 - scan history (names, sizes and digests of the files found, identity of the source), in %LOCALAPPDATA%\MontheRecovery;

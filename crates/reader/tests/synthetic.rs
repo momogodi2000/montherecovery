@@ -157,3 +157,56 @@ fn synthetic_client_server_round_trip() {
     drop(remote.close().unwrap());
     assert_eq!(server.join().unwrap(), Err(Error::Disconnected));
 }
+
+/// First sector unreadable, second one fine.
+struct Damaged;
+impl BlockSource for Damaged {
+    fn len(&self) -> u64 {
+        1024
+    }
+    fn sector_size(&self) -> u32 {
+        512
+    }
+    fn read_at(
+        &self,
+        offset: u64,
+        out: &mut [u8],
+    ) -> std::result::Result<(), block_io::BlockError> {
+        if offset < 512 {
+            return Err(std::io::Error::other("bad sector").into());
+        }
+        out.fill(7);
+        Ok(())
+    }
+}
+struct Worn;
+impl Devices for Worn {
+    fn list(&self) -> Result<Vec<Disk>> {
+        Ok(vec![disk()])
+    }
+    fn open(&self, _: &Disk) -> Result<Box<dyn BlockSource>> {
+        Ok(Box::new(Damaged))
+    }
+}
+#[test]
+fn a_bad_sector_does_not_close_the_drive() {
+    let mut s = Session::new(Worn);
+    let identity = Identity::from(&disk());
+    s.request(request(
+        1,
+        Command::Open,
+        json!({"id":"test","expected":identity}),
+    ))
+    .unwrap();
+    assert_eq!(
+        s.request(request(2, Command::Read, json!({"offset":0,"len":512})))
+            .unwrap_err(),
+        Error::ReadError
+    );
+    assert_eq!(
+        s.request(request(3, Command::Read, json!({"offset":512,"len":4})))
+            .unwrap()
+            .1,
+        [7; 4]
+    );
+}

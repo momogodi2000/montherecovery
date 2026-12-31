@@ -2,7 +2,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod operations;
+mod portal;
 mod preview;
+mod update;
 
 use evidence::{Result, Store};
 use recovery_core::{
@@ -45,6 +47,42 @@ impl BlockSource for Unlocked {
         self.source.read_at(offset, out)
     }
 }
+/// Reading stops when the person cancels or the time is up.
+struct Stoppable<'a> {
+    inner: &'a dyn BlockSource,
+    cancel: &'a AtomicBool,
+    deadline: std::time::Instant,
+}
+impl Stoppable<'_> {
+    fn check_stop(&self) -> std::result::Result<(), recovery_core::block::BlockError> {
+        use recovery_core::block::BlockError::Invalid;
+        if self.cancel.load(Ordering::Relaxed) {
+            return Err(Invalid("CANCELLED"));
+        }
+        if std::time::Instant::now() >= self.deadline {
+            return Err(Invalid("DEVICE_TIMEOUT"));
+        }
+        Ok(())
+    }
+}
+impl BlockSource for Stoppable<'_> {
+    fn len(&self) -> u64 {
+        self.inner.len()
+    }
+    fn sector_size(&self) -> u32 {
+        self.inner.sector_size()
+    }
+    fn read_at(
+        &self,
+        offset: u64,
+        out: &mut [u8],
+    ) -> std::result::Result<(), recovery_core::block::BlockError> {
+        self.check_stop()?;
+        self.inner.read_at(offset, out)
+    }
+}
+const DIAGNOSIS_LIMIT: std::time::Duration = std::time::Duration::from_secs(600);
+
 #[derive(Clone)]
 pub(crate) struct Source {
     input: String,
@@ -71,6 +109,10 @@ pub(crate) struct Desktop {
     sources: Mutex<HashMap<u64, Source>>,
     controls: Mutex<HashMap<i64, Arc<AtomicU8>>>,
     _lock: std::fs::File,
+    /// The last verified package offered by the portal, then where it was saved.
+    update: Mutex<Option<(update::Asset, Option<PathBuf>)>>,
+    update_cancel: AtomicBool,
+    updates: PathBuf,
 }
 #[derive(Deserialize)]
 struct Request {
@@ -82,7 +124,16 @@ struct Request {
 #[derive(Deserialize)]
 #[serde(tag = "cmd", content = "params", rename_all = "snake_case")]
 enum Command {
+    OpenPortal {
+        page: String,
+    },
     ListDevices,
+    UpdateCheck {
+        preview: bool,
+    },
+    UpdateDownload,
+    UpdateCancel,
+    UpdateInstall,
     Unlock {
         disk: String,
     },
@@ -211,18 +262,20 @@ impl Desktop {
                 "{}|{:?}|{}|{}",
                 d.model, d.serial, d.bytes, d.physical_sector
             );
-            if let Some(active) = self
-                .unlocked
-                .lock()
-                .map_err(|_| "BUSY")?
-                .as_ref()
-                .filter(|a| a.disk.id == id)
-            {
-                if active.disk != d {
+            let mut unlocked = self.unlocked.lock().map_err(|_| "BUSY")?;
+            if let Some(active) = unlocked.as_ref().filter(|a| a.disk.id == id) {
+                if active.source.alive() {
+                    if active.disk == d {
+                        return Ok((Box::new(active.clone()), key));
+                    }
+                    // Refused now; the next selection starts from a clean state.
+                    *unlocked = None;
                     return Err("IDENTITY_CHANGED");
                 }
-                return Ok((Box::new(active.clone()), key));
+                // The assistant stopped: the direct open below asks for it again.
+                *unlocked = None;
             }
+            drop(unlocked);
             Ok((
                 Box::new(inventory::DeviceSource::open(&d).map_err(|e| errors::code(&e))?),
                 key,
@@ -248,7 +301,13 @@ impl Desktop {
         })?;
         let mut client = monthe_reader::client::Client::new(channel);
         let list = client.inventory().map_err(|_| "READER_UNAVAILABLE")?;
-        if !list.contains(&expected) {
+        // Same medium, not the same list: the elevated process may see volume paths
+        // that the standard account does not.
+        let wanted = monthe_reader::Identity::from(&expected);
+        if !list
+            .iter()
+            .any(|d| d.id == expected.id && monthe_reader::Identity::from(d) == wanted)
+        {
             return Err("IDENTITY_CHANGED");
         }
         let source = client.open(&expected).map_err(|_| "READER_UNAVAILABLE")?;
@@ -303,15 +362,19 @@ impl Desktop {
         expect: privileged_helper::format::Expected,
         phrase: String,
     ) -> Result<Value> {
+        self.cancel.store(false, Ordering::Relaxed);
         // Never while a scan, an export or an image is running.
         let _writes = self.writes.try_lock().map_err(|_| "BUSY")?;
         if !self.controls.lock().map_err(|_| "BUSY")?.is_empty() {
             return Err("BUSY");
         }
         // Release our own read handle on that medium.
-        let mut unlocked = self.unlocked.lock().map_err(|_| "BUSY")?;
-        if unlocked.as_ref().is_some_and(|u| u.disk.id == id) {
-            *unlocked = None;
+        // The lock is released at once: nothing else may wait on it for minutes.
+        {
+            let mut unlocked = self.unlocked.lock().map_err(|_| "BUSY")?;
+            if unlocked.as_ref().is_some_and(|u| u.disk.id == id) {
+                *unlocked = None;
+            }
         }
         let mut channel = monthe_platform::channel::launch_formatter().map_err(|e| {
             NATIVE.set(e.raw_os_error());
@@ -332,6 +395,32 @@ impl Desktop {
         )
         .map_err(|code| format_code(&code))?;
         self.log("FORMATTED", None);
+        Ok(Value::Null)
+    }
+    fn update_download(&self, app: &AppHandle) -> Result<Value> {
+        let (asset, _) = self
+            .update
+            .lock()
+            .map_err(|_| "BUSY")?
+            .clone()
+            .ok_or("UPDATE_SIGNATURE")?;
+        self.update_cancel.store(false, Ordering::Relaxed);
+        let mut last = std::time::Instant::now();
+        let path = update::download(
+            &self.updates,
+            &asset,
+            &self.update_cancel,
+            &mut |done, total| {
+                if done == total || last.elapsed().as_millis() >= 250 {
+                    last = std::time::Instant::now();
+                    let _ = app.emit(
+                        "update-progress",
+                        json!({"bytes_done":done,"bytes_total":total}),
+                    );
+                }
+            },
+        )?;
+        *self.update.lock().map_err(|_| "BUSY")? = Some((asset, Some(path)));
         Ok(Value::Null)
     }
     fn log(&self, code: &str, subject: Option<&str>) {
@@ -357,17 +446,27 @@ impl Desktop {
         Settings::load(&self.config)
     }
     fn select(&self, input: String, name: String) -> Result<Value> {
+        self.cancel.store(false, Ordering::Relaxed);
         let (src, key) = self.reader(&input)?;
         let fingerprint = evidence::fingerprint(&*src, &key)?;
-        // Diagnosis issues many small reads, costly over the read assistant.
-        let diagnosis =
-            diagnose(&block_io::cache::CachedSource::new(&*src)).map_err(|e| errors::code(&e))?;
+        // Diagnosis issues many small reads, costly over the read assistant. It can
+        // be cancelled, and gives up on a medium that answers too slowly.
+        let guarded = Stoppable {
+            inner: &*src,
+            cancel: &self.cancel,
+            deadline: std::time::Instant::now() + DIAGNOSIS_LIMIT,
+        };
+        let diagnosis = diagnose(&block_io::cache::CachedSource::new(&guarded))
+            .map_err(|e| errors::code(&e))?;
+        // Volume checks record a read refusal as a finding: report the real reason.
+        guarded.check_stop().map_err(|e| errors::code(&e))?;
         let format = diagnosis
             .volumes
             .first()
             .map_or("Unknown", |v| v.format.as_str())
             .to_owned();
         self.log("DIAGNOSE", Some(&input));
+        let disk = input.strip_prefix("disk:").map(str::to_owned);
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let mut sources = self.sources.lock().map_err(|_| "BUSY")?;
         if sources.len() >= 64 {
@@ -384,7 +483,7 @@ impl Desktop {
             },
         );
         Ok(
-            json!({"id":id,"name":name,"size":src.len(),"sector":src.sector_size(),"format":format,"diagnosis":diagnosis}),
+            json!({"id":id,"name":name,"size":src.len(),"sector":src.sector_size(),"format":format,"diagnosis":diagnosis,"disk":disk}),
         )
     }
     fn selected(&self, id: u64) -> Result<Source> {
@@ -471,6 +570,28 @@ impl Desktop {
         match cmd {
             Command::Unlock { disk } => self.unlock(disk),
             Command::ListDevices => list_devices(),
+            Command::UpdateCheck { preview } => {
+                let (offer, asset) = update::check(preview)?;
+                *self.update.lock().map_err(|_| "BUSY")? = asset.map(|a| (a, None));
+                Ok(json!(offer))
+            }
+            Command::UpdateDownload => self.update_download(&app),
+            Command::UpdateCancel => {
+                self.update_cancel.store(true, Ordering::Relaxed);
+                Ok(Value::Null)
+            }
+            Command::UpdateInstall => {
+                let ready = self.update.lock().map_err(|_| "BUSY")?.clone();
+                let Some((asset, Some(path))) = ready else {
+                    return Err("UPDATE_CORRUPT");
+                };
+                update::install(&path, &asset)?;
+                Ok(Value::Null)
+            }
+            Command::OpenPortal { page } => {
+                portal::open(&page)?;
+                Ok(json!(null))
+            }
             Command::PickImage => {
                 let Some(file) = app.dialog().file().blocking_pick_file() else {
                     return Ok(Value::Null);
@@ -533,7 +654,11 @@ impl Desktop {
                 keep_folders,
             } => self.export(&app, source_id, job_id, ids, keep_folders),
             Command::VerifyExport => self.verify_export(&app),
-            Command::DiskHealth { disk } => Ok(json!(monthe_platform::health(&disk))),
+            Command::DiskHealth { disk } => Ok(json!(monthe_platform::bounded(
+                std::time::Duration::from_secs(20),
+                move || monthe_platform::health(&disk)
+            )
+            .unwrap_or("unknown"))),
             Command::Smart { disk } => self.smart(disk),
             Command::FormatOptions => self.format_options(),
             Command::FormatDrive {
@@ -636,6 +761,9 @@ fn format_code(code: &str) -> &'static str {
         "INVALID_LABEL",
         "ACCESS_DENIED",
         "DEVICE_GONE",
+        "DEVICE_BUSY",
+        "DEVICE_TIMEOUT",
+        "FORMAT_TIMEOUT",
     ]
     .into_iter()
     .find(|known| *known == code)
@@ -650,8 +778,14 @@ pub(crate) fn keep_awake(wanted: bool) -> Option<monthe_platform::Awake> {
 /// Every drive with what the system knows about its volumes.
 fn list_devices() -> Result<Value> {
     let disks = inventory::list().map_err(|e| errors::code(&e))?;
-    let details = monthe_platform::volume_details(&disks);
-    let facts = monthe_platform::disk_details(&disks);
+    // Volume facts are a comfort: a drive that does not answer must not hide the list.
+    let wait = std::time::Duration::from_secs(20);
+    let seen = disks.clone();
+    let details = monthe_platform::bounded(wait, move || monthe_platform::volume_details(&seen))
+        .unwrap_or_default();
+    let seen = disks.clone();
+    let facts = monthe_platform::bounded(wait, move || monthe_platform::disk_details(&seen))
+        .unwrap_or_default();
     Ok(disks
         .iter()
         .map(|d| {
@@ -802,6 +936,9 @@ fn main() {
                 sources: Mutex::default(),
                 controls: Mutex::default(),
                 _lock: lock,
+                update: Mutex::default(),
+                update_cancel: AtomicBool::new(false),
+                updates: dir.join("updates"),
             });
             Ok(())
         })
